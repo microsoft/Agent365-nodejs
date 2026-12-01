@@ -12,6 +12,16 @@
 
 > **Observability has moved.** The four Agent365 Observability packages are retired from this repository. Use [`@microsoft/opentelemetry`](https://www.npmjs.com/package/@microsoft/opentelemetry) from the [Microsoft OpenTelemetry distro](https://github.com/microsoft/opentelemetry-distro-javascript). See the **[migration guide and package-owner retirement checklist](docs/observability-migration.md)** before upgrading.
 
+## What's new in version 3
+
+Version 3 is a major release with breaking changes. See the [CHANGELOG](CHANGELOG.md) for details.
+
+- **Observability packages retired.** `@microsoft/agents-a365-observability`, `-observability-hosting`, `-observability-extensions-openai`, and `-observability-extensions-langchain` are no longer built or released. Use [`@microsoft/opentelemetry`](https://www.npmjs.com/package/@microsoft/opentelemetry); see the [migration guide](docs/observability-migration.md).
+- **Runtime telemetry exports removed.** `getObservabilityAuthenticationScope()` and `PROD_OBSERVABILITY_SCOPE` are no longer exported by `@microsoft/agents-a365-runtime`.
+- **MCP tool servers are set up per turn.** In the OpenAI, LangChain, and Claude extensions, `addToolServersToAgent` no longer carries over the MCP servers an earlier call added. Build the agent (or Claude options) for each turn.
+- **New `closeToolServers(agent)`** in the OpenAI and LangChain extensions closes the MCP connections and ends the server sessions. Call it in a `finally` block when the turn ends. See the [OpenAI](packages/agents-a365-tooling-extensions-openai/README.md) and [LangChain](packages/agents-a365-tooling-extensions-langchain/README.md) package READMEs for examples.
+- **`getMcpClientTools` ends the MCP server session** before it closes the connection.
+
 The Microsoft Agent 365 SDK extends the Microsoft 365 Agents SDK with enterprise-grade notifications, runtime utilities, and development tools for platforms including M365, Teams, Copilot Studio, and Webchat.
 
 The Microsoft Agent 365 SDK focuses on three core areas:
@@ -26,7 +36,7 @@ Please help improve the Microsoft Agent 365 SDK and CLI by taking our survey: [A
 
 ## Current Project State
 
-This project is currently in active development. Packages are published to npm as they become available.
+This project is in active development. Version 3 is in preview: until 3.0.0 is released, `npm install` installs the latest stable 2.x release. To try version 3, install a `3.0.0-preview` version explicitly; `npm view @microsoft/agents-a365-runtime versions` lists the published versions.
 
 ### Public npm feed
 
@@ -36,7 +46,7 @@ The best way to consume this SDK is via our npm packages found here: [npmjs.com]
 
 ### Prerequisites
 
-- Node.js 18 or later
+- Node.js 18 or later. Every package declares `"node": ">=18.0.0"` in its `engines` field; some dependencies, such as `@microsoft/agents-hosting`, declare Node.js 20 or later. CI tests Node.js 18 and 20.
 - pnpm package manager
 - Git
 

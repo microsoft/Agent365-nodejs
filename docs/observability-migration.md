@@ -1,6 +1,6 @@
 # Observability retirement and application migration
 
-Agent365 Observability is retired from this repository. Future builds and releases contain only Notifications, Runtime, Tooling, and the three Tooling extensions. Existing npm releases are not unpublished. Migration is an **application change**, not a dependency added to the remaining SDK packages.
+Agent365 Observability is retired from this repository starting with version 3.0.0. Version 3 builds and releases contain only Notifications, Runtime, Tooling, and the three Tooling extensions. Existing npm releases (2.x and earlier) are not unpublished. Migration is an **application change**, not a dependency added to the remaining SDK packages.
 
 ## Replacement and verified contract
 
@@ -8,13 +8,13 @@ Use the [Microsoft OpenTelemetry JavaScript distro](https://github.com/microsoft
 
 Consult the distro's [official Agent365 documentation](https://github.com/microsoft/opentelemetry-distro-javascript/blob/main/A365_DOCUMENTATION.md), [Agent365 migration guide](https://github.com/microsoft/opentelemetry-distro-javascript/blob/main/MIGRATION_A365.md), [API reference](https://microsoft.github.io/opentelemetry-distro-javascript/), and [Microsoft Learn onboarding](https://learn.microsoft.com/microsoft-agent-365/developer/microsoft-opentelemetry?tabs=nodejs). This guide supplements them; it does not promise drop-in compatibility.
 
-Verification snapshot: **2026-10-30**, published package **1.5.0**. Its npm metadata declares Node.js **>=22.0.0**, root `import` and `require` exports with declarations, and the public `@microsoft/opentelemetry/loader` subpath. The repository's `main` currently declares stricter engines (`^22.23.4 || ^24.22.1 || >=26.12.1`); some Learn prerequisites still describe older runtimes. Choose a supported Node release satisfying the **selected published version's** engines and deployment policy, and recheck before upgrading:
+Verification snapshot: **2026-12-01**, published package **1.6.0** (first checked against 1.5.0 on 2026-10-30). Its npm metadata declares Node.js **`^22.23.4 || ^24.22.1 || >=26.12.1`** (1.5.0 declared `>=22.0.0`), root `import` and `require` exports with declarations, and the public `@microsoft/opentelemetry/loader` subpath. Some Learn prerequisites still describe older runtimes. Choose a supported Node release satisfying the **selected published version's** engines and deployment policy, and recheck before upgrading:
 
 ```shell
 npm view @microsoft/opentelemetry version engines exports --json
 ```
 
-The remaining Agent365 SDK packages retain their own Node >=18 requirement; that is not a compatibility guarantee for the distro.
+The remaining Agent365 SDK packages keep their own `engines` requirement of Node >=18 (some of their dependencies, such as `@microsoft/agents-hosting`, declare Node.js 20 or later); that is not a compatibility guarantee for the distro.
 
 ## What was removed
 
@@ -49,7 +49,7 @@ Use your application's existing package manager, update its lockfile, and remove
 | `BaggageBuilder`, trace/context and export-token helpers | Available distro APIs; review propagation, identity, and token semantics |
 | Hosting manager, middleware, token cache | Prefer distro `configureA365Hosting`; explicitly configure authentication and content capture |
 | OpenAI instrumentor/trace processor; `LangChainTraceInstrumentor`, `LangChainTracer` | Replace explicit registration with distro `instrumentationOptions`; remove old callbacks/instrumentors |
-| `PerRequestSpanProcessor`, its configuration/providers and buffer limits | No `PerRequestSpanProcessor` root export in 1.5.0; use the documented `A365_PER_REQUEST_*` buffer controls below rather than copying old processor/provider wiring |
+| `PerRequestSpanProcessor`, its configuration/providers and buffer limits | No `PerRequestSpanProcessor` export in 1.5.0 or 1.6.0, and no per-request processing; see [per-request buffer settings](#per-request-buffer-settings) before relying on the documented `A365_PER_REQUEST_*` variables. Don't copy old processor/provider wiring |
 
 Names such as `Agent365Exporter`, `ObservabilityHostingManager`, and `A365_OBSERVABILITY_*` can legitimately remain when imported/configured through the **replacement**. A name match alone is not a retired dependency. Do not copy deleted implementations into the remaining packages.
 
@@ -134,7 +134,7 @@ Some environment names remain supported upstream: `ENABLE_A365_OBSERVABILITY_EXP
 
 ### Per-request buffer settings
 
-The distro's [documented environment controls](https://github.com/microsoft/opentelemetry-distro-javascript/blob/main/README.md#a365-environment-variables), also present in the published 1.5.0 README, include:
+The distro's [documented environment controls](https://github.com/microsoft/opentelemetry-distro-javascript/blob/main/README.md#a365-environment-variables), also listed in the published 1.5.0 and 1.6.0 READMEs, include:
 
 | Variable | Purpose | Default |
 |---|---|---|
@@ -144,7 +144,7 @@ The distro's [documented environment controls](https://github.com/microsoft/open
 | `A365_PER_REQUEST_FLUSH_GRACE_MS` | Grace period after the root span ends, in milliseconds | `250` |
 | `A365_PER_REQUEST_MAX_TRACE_AGE_MS` | Maximum trace age before forced flush, in milliseconds | `1800000` |
 
-These settings are supported, but do not guarantee identical buffering, drop, or flush semantics. The legacy `ENABLE_A365_OBSERVABILITY_PER_REQUEST_EXPORT` switch is not documented in the current upstream environment contract; do not assume it selects the old processing mode. Verify the selected distro version's delivery and latency behavior in application tests.
+**These variables are documented but not implemented in the published packages we checked:** the code in `@microsoft/opentelemetry` 1.5.0 and 1.6.0 doesn't read them, and neither version has a per-request span processor. Setting them has no effect in those versions. Check the release notes of the version you select before relying on them, and don't assume identical buffering, drop, or flush semantics when they are implemented. The legacy `ENABLE_A365_OBSERVABILITY_PER_REQUEST_EXPORT` switch is not documented in the current upstream environment contract; do not assume it selects the old processing mode. Verify the selected distro version's delivery and latency behavior in application tests.
 
 ## Context, manual spans, hosting, and frameworks
 
@@ -185,9 +185,13 @@ await shutdownMicrosoftOpenTelemetry();
 
 Await this in your asynchronous signal/lifecycle handler; a synchronous `exit` handler or immediate `process.exit()` cannot flush reliably. Handle rejected shutdown explicitly through application logging/error policy. No generic root-level `forceFlush()` API was verified. Applications explicitly owning an `Agent365Exporter` can use its documented `forceFlush()` contract; do not reach into private distro internals.
 
-The A365 HTTP exporter requests durable delivery by default. Provision an existing absolute private durable-storage root: upstream `main` now requires this on Unix, while published 1.5.0 documents automatic temporary-directory selection. Follow the selected version's storage guidance; persisted telemetry is plaintext and delivery is at least once. `durableDelivery: { enabled: false }` chooses network-only delivery, with different loss guarantees. Shutdown is bounded and does not drain an existing spool; exporter force-flush replay is also bounded. See upstream operational guidance for permissions, storage, replay, timeouts, and recovery.
+The A365 HTTP exporter requests durable delivery by default. Provision an existing absolute private durable-storage root: published 1.6.0 requires this on Unix (`durableDelivery.storageDirectory`, with no temporary-directory fallback), while 1.5.0 documented automatic temporary-directory selection. Follow the selected version's storage guidance; persisted telemetry is plaintext and delivery is at least once. `durableDelivery: { enabled: false }` chooses network-only delivery, with different loss guarantees. Shutdown is bounded and does not drain an existing spool; exporter force-flush replay is also bounded. See upstream operational guidance for permissions, storage, replay, timeouts, and recovery.
 
 Unsupported migration assumptions include identical per-request buffering/flush semantics, custom provider factories and builder hooks, identical trace schemas, automatic token fallback, identical log/content policies, and identical instrumentation coverage. Build application regression tests for these requirements. Do not retain both SDKs to mask gaps or assume OTLP success proves Agent365 ingestion. Validate actual backend receipt, identity separation, retries, shutdown, and failures.
+
+## Getting help
+
+For help with the remaining Agent 365 SDK packages, see [SUPPORT.md](../SUPPORT.md); for the distro, use its [repository](https://github.com/microsoft/opentelemetry-distro-javascript).
 
 ## Maintainer actions
 

@@ -8,9 +8,19 @@ import { Utility as RuntimeUtility, IConfigurationProvider } from '@microsoft/ag
 import { ToolOptions } from './contracts';
 import { ToolingConfiguration, defaultToolingConfigurationProvider } from './configuration';
 
+/**
+ * Helpers for composing MCP tooling request headers and validating authentication tokens.
+ *
+ * @remarks
+ * The URL helpers on this class are deprecated and kept for backward compatibility. Use
+ * `McpToolServerConfigurationService` to discover servers and send chat history.
+ */
 export class Utility {
+  /** Header name for sending the channel ID of the incoming activity to the MCP platform (`x-ms-channel-id`). */
   public static readonly HEADER_CHANNEL_ID = 'x-ms-channel-id';
+  /** Header name for sending the sub-channel ID of the incoming activity to the MCP platform (`x-ms-subchannel-id`). */
   public static readonly HEADER_SUBCHANNEL_ID = 'x-ms-subchannel-id';
+  /** Header name for the SDK user agent, which identifies the SDK version and orchestrator (`User-Agent`). */
   public static readonly HEADER_USER_AGENT = 'User-Agent';
   /** Header name for sending the agent identifier to MCP platform for logging/analytics. */
   public static readonly HEADER_AGENT_ID = 'x-ms-agentid';
@@ -151,14 +161,16 @@ export class Utility {
    * Construct the tooling gateway URL for a given agent identity.
    * This endpoint is used to discover MCP servers associated with the specified agent identity.
    *
-   * Example:
-   *   Utility.GetToolingGatewayForDigitalWorker(agenticAppId)
-   *   // => "https://agent365.svc.cloud.microsoft/agents/v2/{agenticAppId}/mcpServers"
-   *
    * @param agenticAppId - The unique identifier for the agent identity.
    * @param configProvider - Optional configuration provider. Defaults to defaultToolingConfigurationProvider.
    * @returns A fully-qualified URL pointing at the tooling gateway for the agent.
    * @deprecated This method is for internal use only. Use McpToolServerConfigurationService.listToolServers() instead.
+   *
+   * @example
+   * ```typescript
+   * Utility.GetToolingGatewayForDigitalWorker(agenticAppId);
+   * // => "https://agent365.svc.cloud.microsoft/agents/v2/{agenticAppId}/mcpServers"
+   * ```
    */
   public static GetToolingGatewayForDigitalWorker(
     agenticAppId: string,
@@ -181,15 +193,17 @@ export class Utility {
   /**
    * Build the full URL for accessing a specific MCP server.
    *
-   * Example:
-   *   Utility.BuildMcpServerUrl('MyServer')
-   *   // => "https://agent365.svc.cloud.microsoft/agents/servers/MyServer/"
-   *
    * @param serverName - The MCP server resource name.
    * @param configProvider - Optional configuration provider. Defaults to defaultToolingConfigurationProvider.
    * @returns The fully-qualified MCP server URL including trailing slash.
    * @deprecated This method is for internal use only. Use McpToolServerConfigurationService instead.
-  */
+   *
+   * @example
+   * ```typescript
+   * Utility.BuildMcpServerUrl('MyServer');
+   * // => "https://agent365.svc.cloud.microsoft/agents/servers/MyServer/"
+   * ```
+   */
   public static BuildMcpServerUrl(
     serverName: string,
     configProvider?: IConfigurationProvider<ToolingConfiguration>

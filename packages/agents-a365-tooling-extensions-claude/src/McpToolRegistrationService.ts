@@ -61,8 +61,13 @@ function removeAddedServers(agentOptions: Options): void {
 }
 
 /**
- * Discover MCP servers and list tools formatted for the Claude SDK.
- * Use getMcpServers to fetch server configs and getTools to enumerate tools.
+ * Discovers the MCP tool servers available to an agent and registers them in Claude Agent SDK options.
+ *
+ * @remarks
+ * Build the options for each turn, for example with `{ ...baseOptions }`, and call
+ * {@link McpToolRegistrationService.addToolServersToAgent} before passing them to `query()`. The
+ * Claude Agent SDK opens and closes the MCP connections itself, so there's no `closeToolServers`
+ * method in this package.
  */
 export class McpToolRegistrationService {
   private readonly configService: McpToolServerConfigurationService;
@@ -79,21 +84,56 @@ export class McpToolRegistrationService {
   }
 
   /**
-   * Registers MCP tool servers and updates agent options with discovered tools and server configs.
-   * Call this to enable dynamic Claude tool access.
+   * Discovers the MCP tool servers for the current turn and registers them, and their tools, in
+   * Claude Agent SDK options.
    *
-   * Each server config carries the request headers of this call. Servers an earlier call added to
-   * these options, and the allowedTools entries it appended, are removed first. Prepare the options
-   * for each turn, for example with `{ ...baseOptions }`, and don't share them between turns that run
-   * at the same time. Don't deep-copy options this method registered on (for example with
-   * structuredClone or a JSON round trip) to build the options for another turn: the entries it added
-   * are recognized by object identity, so in the copy they look like your own and a later call keeps
-   * them.
+   * @remarks
+   * Assigns new `mcpServers` and `allowedTools` values to `agentOptions`: an HTTP server config for
+   * each discovered server, which carries the request headers of this call, and an `allowedTools` entry
+   * (`mcp__<serverName>__<toolName>`) for each tool the servers list. To list the tools, this method
+   * connects to each server and ends the session before it returns.
+   *
+   * Servers an earlier call added to these options, and the allowedTools entries it appended, are
+   * removed first, even if this call then fails. Entries you add are kept, including entries for tools
+   * the call discovers, which it doesn't append again. Because new containers are assigned, options
+   * copied with `{ ...baseOptions }` don't change `baseOptions`.
+   *
+   * Prepare the options for each turn, for example with `{ ...baseOptions }`, and don't share them
+   * between turns that run at the same time: when two calls on one options object overlap, the call
+   * that finishes last replaces the servers the other one added. Don't deep-copy options this method
+   * registered on (for example with `structuredClone` or a JSON round trip) to build the options for
+   * another turn: the entries it added are recognized by object identity, so in the copy they look like
+   * your own and a later call keeps them.
+   *
    * @param agentOptions The Claude Agent options to which MCP servers will be added.
    * @param authorization Authorization object for token exchange.
    * @param authHandlerName The name of the auth handler to use for token exchange.
    * @param turnContext The TurnContext of the current request.
-   * @param authToken Optional bearer token for MCP server access.
+   * @param authToken Bearer token for MCP server access. Pass an empty string to obtain one through
+   * `authorization` and `authHandlerName` for the configured `mcpPlatformAuthenticationScope`.
+   * @returns A promise that settles once `agentOptions` has been updated.
+   * @throws Error if `agentOptions` is missing, if the token is missing, malformed, or expired, if server
+   * discovery fails, or if listing the tools of a server fails.
+   *
+   * @example
+   * ```typescript
+   * import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
+   * import { McpToolRegistrationService } from '@microsoft/agents-a365-tooling-extensions-claude';
+   *
+   * const toolService = new McpToolRegistrationService();
+   * const baseOptions: Options = { systemPrompt: 'You are a helpful assistant.' };
+   *
+   * app.onActivity('message', async (context) => {
+   *   // Build the options for this turn only.
+   *   const options: Options = { ...baseOptions };
+   *   await toolService.addToolServersToAgent(options, app.authorization, 'agentic', context, '');
+   *   for await (const message of query({ prompt: context.activity.text ?? '', options })) {
+   *     if (message.type === 'result' && message.subtype === 'success') {
+   *       await context.sendActivity(message.result);
+   *     }
+   *   }
+   * });
+   * ```
    */
   async addToolServersToAgent(
     agentOptions: Options,

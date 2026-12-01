@@ -41,6 +41,11 @@ import { OpenAIToolingConfigurationOptions } from './OpenAIToolingConfigurationO
  * ```
  */
 export class OpenAIToolingConfiguration extends ToolingConfiguration {
+  /**
+   * Creates the configuration.
+   * @param overrides Optional override functions. Each one is called on every access of the
+   * matching property and takes precedence over the environment variable.
+   */
   constructor(overrides?: OpenAIToolingConfigurationOptions) {
     super(overrides);
   }

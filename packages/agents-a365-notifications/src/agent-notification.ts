@@ -1,3 +1,6 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
 import { AgentApplication, TurnState, RouteHandler, Selector, TurnContext } from '@microsoft/agents-hosting';
 import { createAgentNotificationActivity } from './models/agent-notification-activity';
 import { AgentNotificationHandler } from './extensions';
@@ -235,7 +238,7 @@ function onLifecycleNotification(
 }
 
 /**
- * Registers a route handler for all lifecycle notifications.
+ * Registers a route handler for agentic user identity created lifecycle notifications.
  *
  * @param this - The agent application
  * @param handler - The notification handler
@@ -252,7 +255,7 @@ function onAgenticUserIdentityCreatedNotification(
 }
 
 /**
- * Registers a route handler for all lifecycle notifications.
+ * Registers a route handler for agentic user workload onboarding updated lifecycle notifications.
  *
  * @param this - The agent application
  * @param handler - The notification handler
@@ -269,7 +272,7 @@ function onAgenticUserWorkloadOnboardingNotification(
 }
 
 /**
- * Registers a route handler for all lifecycle notifications.
+ * Registers a route handler for agentic user deleted lifecycle notifications.
  *
  * @param this - The agent application
  * @param handler - The notification handler
@@ -408,20 +411,204 @@ function isValidLifecycleEvent(lifecycleEvent: string): boolean {
 }
 
 declare module '@microsoft/agents-hosting' {
+  /**
+   * Notification routing methods that `@microsoft/agents-a365-notifications` adds to `AgentApplication`.
+   * Import the package once, for example `import '@microsoft/agents-a365-notifications';`, to register them.
+   */
   interface AgentApplication<TState extends TurnState> {
+    /**
+     * Registers a handler for agent notifications on a channel.
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     * Pass `agents:*` to handle every agent notification channel, or one of `agents:email`, `agents:word`,
+     * `agents:excel`, or `agents:powerpoint`. Other channel IDs never match.
+     *
+     * @param channelId - The channel ID to match (case-insensitive), or `agents:*` for all agent channels.
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgentNotification(channelId: string, routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for email notifications (channel `agents:email`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     * The email is available in `agentNotificationActivity.emailNotification`.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     *
+     * @example
+     * ```typescript
+     * import { createEmailResponseActivity } from '@microsoft/agents-a365-notifications';
+     *
+     * app.onAgenticEmailNotification(async (context, _state, notification) => {
+     *   const email = notification.emailNotification;
+     *   await context.sendActivity(createEmailResponseActivity(`<p>Received ${email?.id}</p>`));
+     * });
+     * ```
+     */
     onAgenticEmailNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for Word notifications (channel `agents:word`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     * If the activity contains a `WpxComment` entity, it is available in `agentNotificationActivity.wpxCommentNotification`.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticWordNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for Excel notifications (channel `agents:excel`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     * If the activity contains a `WpxComment` entity, it is available in `agentNotificationActivity.wpxCommentNotification`.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticExcelNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for PowerPoint notifications (channel `agents:powerpoint`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     * If the activity contains a `WpxComment` entity, it is available in `agentNotificationActivity.wpxCommentNotification`.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticPowerPointNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for all agent lifecycle notifications.
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     * Matches activities on an `agents` channel whose name is `agentlifecycle`. The lifecycle event is in
+     * `agentNotificationActivity.valueType`.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     *
+     * @example
+     * ```typescript
+     * app.onLifecycleNotification(async (_context, _state, notification) => {
+     *   console.log(`Lifecycle event: ${notification.valueType}`);
+     * });
+     * ```
+     */
     onLifecycleNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when an agentic user identity is created (`agenticuseridentitycreated`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserCreatedNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when the workload onboarding of an agentic user is updated (`agenticuserworkloadonboardingupdated`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserWorkloadOnboardingNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when an agentic user is deleted (`agenticuserdeleted`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserDeletedNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when an agentic user is restored after deletion (`agenticuserundeleted`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserUndeletedNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when an agentic user identity is updated (`agenticuseridentityupdated`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserUpdatedNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when the manager of an agentic user is updated (`agenticusermanagerupdated`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserManagerUpdatedNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when an agentic user is enabled (`agenticuserenabled`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserEnabledNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
+    /**
+     * Registers a handler for the lifecycle notification sent when an agentic user is disabled (`agenticuserdisabled`).
+     *
+     * @remarks
+     * Only activities sent to an agentic identity (recipient role `agenticAppInstance` or `agenticUser`) are routed.
+     *
+     * @param routeHandler - The handler to call with the parsed notification.
+     * @param rank - Optional route rank. Routes are evaluated in ascending rank order. Defaults to 32767
+     * (`RouteRank.Unspecified`).
+     * @param autoSignInHandlers - Optional names of the authentication handlers to use for this route.
+     */
     onAgenticUserDisabledNotification(routeHandler: AgentNotificationHandler<TState>, rank?: number, autoSignInHandlers?: string[]): void;
   }
 }
