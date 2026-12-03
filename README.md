@@ -4,7 +4,7 @@
 [![npm Downloads](https://img.shields.io/npm/dm/@microsoft/agents-a365-runtime?label=Downloads&logo=npm)](https://www.npmjs.com/search?q=%40microsoft%2Fagents-a365)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/microsoft/Agent365-nodejs/.github/workflows/ci.yml?branch=main&label=Build&logo=github)](https://github.com/microsoft/Agent365-nodejs/actions)
 [![License](https://img.shields.io/github/license/microsoft/Agent365-nodejs?label=License)](LICENSE.md)
-[![Node.js Version](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js)](https://nodejs.org/)
+[![Node.js Version](https://img.shields.io/badge/Node.js-22.12%2B-339933?logo=node.js)](https://nodejs.org/)
 [![Contributors](https://img.shields.io/github/contributors/microsoft/Agent365-nodejs?label=Contributors&logo=github)](https://github.com/microsoft/Agent365-nodejs/graphs/contributors)
 
 > #### Note:
@@ -36,7 +36,7 @@ The best way to consume this SDK is via our npm packages found here: [npmjs.com]
 
 ### Prerequisites
 
-- Node.js 18 or later
+- Node.js 22.12.0 or later to run the v3 packages; 22.13.0 or later to build this repository. When upgrading from v2, update your deployment runtime before installing v3.
 - pnpm package manager
 - Git
 

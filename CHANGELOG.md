@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking Changes
 
+- **Node.js 22.12.0 or later is required** by all six v3 packages. Update your
+  application host before installing v3. The updated Azure Identity and Microsoft
+  365 Agents Hosting dependencies use patched MSAL Node 7.x for authentication.
+  Building or linting the SDK itself requires Node.js 22.13.0 or later.
 - **Observability packages retired** - This repository no longer builds or releases
   `@microsoft/agents-a365-observability`,
   `@microsoft/agents-a365-observability-hosting`,

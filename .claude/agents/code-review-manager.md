@@ -26,7 +26,7 @@ Coordinate three specialized subagents:
 ## Project Context
 
 ### Code Standards
-- **Node.js**: >=18.0.0
+- **Node.js**: >=22.12.0 (>=22.13.0 for workspace tools)
 - **TypeScript**: Strict mode enabled
 - **Module format**: Dual CJS and ESM builds
 - **Linting**: ESLint with TypeScript support
