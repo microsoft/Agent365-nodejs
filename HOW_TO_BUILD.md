@@ -1,6 +1,6 @@
 # How to Build Microsoft Agent 365 Node.js SDK
 
-Use Node.js >=18 and **pnpm 10.20.0** (declared by `packageManager`). TypeScript is a workspace dependency; no global installation is needed.
+Use Node.js 22 or later and **pnpm 10.20.0** (declared by `packageManager`). TypeScript is a workspace dependency; no global installation is needed. Every package still declares `"node": ">=18.0.0"` in `engines`, but `@microsoft/agents-hosting` 1.10 and later requires Node.js 22.0.0 or later. CI currently tests Node.js 18 and 20 against the dependency versions pinned in the lockfile.
 
 ## Install and develop
 

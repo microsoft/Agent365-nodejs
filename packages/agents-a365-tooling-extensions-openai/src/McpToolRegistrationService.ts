@@ -96,8 +96,12 @@ function trackCreatedServers(agent: Agent, servers: MCPServer[]): void {
 }
 
 /**
- * Discover MCP servers and list tools formatted for the OpenAI Agents SDK.
- * Uses listToolServers to fetch server configs.
+ * Discovers the MCP tool servers available to an agent and registers them with the OpenAI Agents SDK.
+ * Also sends chat history to the MCP platform for real-time threat protection.
+ *
+ * @remarks
+ * Build the agent for each turn, call {@link McpToolRegistrationService.addToolServersToAgent}, and
+ * call {@link McpToolRegistrationService.closeToolServers} in a `finally` block when the turn ends.
  */
 export class McpToolRegistrationService {
   private readonly configService: McpToolServerConfigurationService;
@@ -115,19 +119,56 @@ export class McpToolRegistrationService {
 
 
   /**
-   * Registers MCP tool servers and updates agent options with discovered tools and server configs.
-   * Call this to enable dynamic OpenAI tool access based on the current MCP environment.
+   * Discovers the MCP tool servers for the current turn and adds them to an OpenAI agent.
    *
-   * Adds an MCPServerStreamableHttp for each discovered server to agent.mcpServers, built with the
+   * @remarks
+   * Adds an `MCPServerStreamableHttp` for each discovered server to `agent.mcpServers`, built with the
    * request headers of this call. The servers are not connected: connect them before running the
-   * agent, as with servers you add yourself, and call {@link closeToolServers} when the turn ends.
-   * Servers an earlier call added are removed first, and the ones it created for this agent closed.
+   * agent, as with servers you add yourself, and call {@link McpToolRegistrationService.closeToolServers}
+   * when the turn ends.
+   *
+   * Each call first removes the servers an earlier call added to this agent, and closes the ones it
+   * created for this agent, even if this call then fails. Servers the agent shares with another agent
+   * (for example through `agent.clone()`) are only removed from it, and servers you add yourself are
+   * kept. A new `mcpServers` array is assigned, so agents that share an array through `agent.clone()`
+   * are not changed.
+   *
+   * Build the agent for each turn and use it only for that turn. Don't share one agent between turns
+   * that run at the same time: when two calls on one agent overlap, the call that finishes last
+   * replaces the servers the other one added.
+   *
    * @param agent The OpenAI Agent instance to which MCP servers will be added.
    * @param authorization Authorization object for token exchange.
    * @param authHandlerName The name of the auth handler to use for token exchange.
    * @param turnContext The TurnContext of the current request.
-   * @param authToken Optional bearer token for MCP server access.
-   * @returns The updated Agent instance with registered MCP servers.
+   * @param authToken Bearer token for MCP server access. Pass an empty string to obtain one through
+   * `authorization` and `authHandlerName` for the configured `mcpPlatformAuthenticationScope`.
+   * @returns The same agent instance, with this turn's MCP servers in `agent.mcpServers`.
+   * @throws Error if `agent` is missing, if the token is missing, malformed, or expired, or if server
+   * discovery fails.
+   *
+   * @example
+   * ```typescript
+   * import { Agent, run } from '@openai/agents';
+   * import { McpToolRegistrationService } from '@microsoft/agents-a365-tooling-extensions-openai';
+   *
+   * const toolService = new McpToolRegistrationService();
+   *
+   * app.onActivity('message', async (context) => {
+   *   // Build the agent for this turn only.
+   *   const agent = new Agent({ name: 'Assistant', instructions: 'You are a helpful assistant.' });
+   *   try {
+   *     await toolService.addToolServersToAgent(agent, app.authorization, 'agentic', context, '');
+   *     for (const server of agent.mcpServers) {
+   *       await server.connect();
+   *     }
+   *     const result = await run(agent, context.activity.text ?? '');
+   *     await context.sendActivity(result.finalOutput ?? '');
+   *   } finally {
+   *     await toolService.closeToolServers(agent);
+   *   }
+   * });
+   * ```
    */
   async addToolServersToAgent(
     agent: Agent,
@@ -187,19 +228,37 @@ export class McpToolRegistrationService {
   }
 
   /**
-   * Removes the MCP servers that {@link addToolServersToAgent} added from the agent, and closes the
-   * ones it created for this agent, which also ends their server sessions. Call it when the turn
-   * that used the agent ends, for example in a `finally` block, whether or not the servers were
-   * connected. Servers the agent shares with another agent (for example through agent.clone()) are
-   * only removed from it, and servers you added yourself are kept and left open.
+   * Removes the MCP servers that {@link McpToolRegistrationService.addToolServersToAgent} added to an
+   * agent and closes the ones it created for that agent, which also ends their server sessions.
+   *
+   * @remarks
+   * Call it when the turn that used the agent ends, for example in a `finally` block, whether or not
+   * the servers were connected. Servers the agent shares with another agent (for example through
+   * `agent.clone()`) are only removed from it, and servers you added yourself are kept and left open.
+   * Calling it again, or for an agent that `addToolServersToAgent` never registered on, does nothing.
    *
    * If this isn't called, the servers a call created are closed once the agent and all of its
-   * agent.clone() copies have been garbage collected: the cleanup follows the agent.mcpServers array
-   * that call assigned, which clone() copies share. Don't copy those servers into an array of your
-   * own, for example by assigning a new agent.mcpServers that contains them: they would be closed once
-   * the assigned array is collected, even while your array still holds them. Add servers of your own
-   * before calling addToolServersToAgent, or push them into agent.mcpServers.
-   * @param agent The agent passed to addToolServersToAgent.
+   * `agent.clone()` copies have been garbage collected: the cleanup follows the `agent.mcpServers`
+   * array that call assigned, which `clone()` copies share. When that happens depends on the garbage
+   * collector, so don't rely on it. Don't copy those servers into an array of your own, for example by
+   * assigning a new `agent.mcpServers` that contains them: they would be closed once the assigned array
+   * is collected, even while your array still holds them. Add servers of your own before calling
+   * `addToolServersToAgent`, or push them into `agent.mcpServers`.
+   *
+   * @param agent The agent passed to addToolServersToAgent. If it is missing, nothing happens.
+   * @returns A promise that settles once the servers are closed. Errors from closing a server are
+   * ignored.
+   *
+   * @example
+   * ```typescript
+   * const agent = new Agent({ name: 'Assistant' });
+   * try {
+   *   await toolService.addToolServersToAgent(agent, app.authorization, 'agentic', context, '');
+   *   // Connect the servers and run the agent for this turn.
+   * } finally {
+   *   await toolService.closeToolServers(agent);
+   * }
+   * ```
    */
   async closeToolServers(agent: Agent): Promise<void> {
     if (!agent) {

@@ -257,6 +257,8 @@ Verify that `packages.json` lists exactly the six maintained packages at the int
 pnpm publish artifacts/release-candidate/microsoft-agents-a365-runtime-<version>.tgz --access public
 ```
 
+For a prerelease version (for example `3.0.0-preview.<n>`), also pass `--tag next` so the `latest` dist-tag keeps pointing at the newest stable release. Check the result with `npm view @microsoft/agents-a365-runtime dist-tags`.
+
 Repeat only for receipt-listed maintained packages; do not use wildcard publishing or cached drops. CI uploads only its fresh inspected directory and does not publish. External publishers must independently enforce the six-package allowlist and approved commit/receipt; these changes cannot protect old branches, revoke registry credentials, or invalidate already cached artifacts.
 
 ---

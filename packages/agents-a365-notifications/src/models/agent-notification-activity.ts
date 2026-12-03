@@ -1,3 +1,6 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
 import { NotificationType } from './notification-type';
 import { EmailReference, isEmailReference } from './email-reference';
 import { WpxComment, isWpxComment } from './wpx-comment';

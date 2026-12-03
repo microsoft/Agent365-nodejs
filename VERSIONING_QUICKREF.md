@@ -29,9 +29,11 @@
 
 ### Check Current Version
 ```bash
-node setVersion.js
-# Look for output: "Setting package version to: X.X.X-preview.XXX"
+node setVersion.js --dry-run
+# Look for output: "📦 Calculated version: X.X.X-preview.XXX"
 ```
+
+The base version is set in `version.json`. For the 3.x releases it's `3.0.0-preview.{height}`.
 
 ### Bump Major Version (Breaking Changes)
 Edit `version.json`:
@@ -105,21 +107,21 @@ git push origin release/v1.0 --tags
 └─────────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────────┐
-│ 2. Install dependencies                         │
-│    npm ci                                       │
+│ 2. Install dependencies & lint                  │
+│    pnpm install --frozen-lockfile && pnpm lint  │
 └─────────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────────┐
-│ 3. Lint & Build                                 │
-│    npm run lint && npm run build                │
-└─────────────────────────────────────────────────┘
-                    ↓
-┌─────────────────────────────────────────────────┐
-│ 4. Set Version (NEW!)                           │
+│ 3. Set Version                                  │
 │    node setVersion.js                           │
 │    • Reads git history                          │
 │    • Calculates version                         │
 │    • Updates all package.json files             │
+└─────────────────────────────────────────────────┘
+                    ↓
+┌─────────────────────────────────────────────────┐
+│ 4. Build & Type check                           │
+│    pnpm build && pnpm typecheck                 │
 └─────────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────────┐
@@ -135,7 +137,7 @@ git push origin release/v1.0 --tags
 ### Problem: "Cannot find module 'nerdbank-gitversioning'"
 **Solution**: 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ### Problem: Version shows as "0.0.0" in CI
@@ -169,7 +171,7 @@ npm install
 
 - **Semantic Versioning**: https://semver.org/
 - **Nerdbank.GitVersioning**: https://github.com/dotnet/Nerdbank.GitVersioning
-- **Our Implementation**: See `VERSIONING_MIGRATION.md`
+- **Our Implementation**: See [VERSION_MANAGEMENT.md](VERSION_MANAGEMENT.md) and [HOW_TO_RELEASE.md](HOW_TO_RELEASE.md)
 
 ---
 
@@ -184,4 +186,4 @@ npm install
 ---
 
 **Last Updated**: November 2, 2025  
-**Questions?** Contact the DevOps team or check `VERSIONING_MIGRATION.md`
+**Questions?** See [SUPPORT.md](SUPPORT.md) or check [VERSION_MANAGEMENT.md](VERSION_MANAGEMENT.md)

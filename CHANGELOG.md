@@ -76,6 +76,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent or options object between turns that run at the same time, and don't build Claude options
   for a turn by deep-copying options that `addToolServersToAgent` registered on.
 
+### Documentation
+
+- **Reference comments for every public API** — All six packages now have TSDoc summaries,
+  parameters, return values, and remarks or examples for their public classes, functions,
+  constants, enum members, and the notification methods added to `AgentApplication`. The
+  `addToolServersToAgent` and `closeToolServers` comments include per-turn examples.
+- **Package READMEs** — The OpenAI, LangChain, and Claude extension READMEs show the per-turn MCP
+  pattern, and every package README states its Node.js requirement and links to SUPPORT.md.
+- **Corrections** — `getMcpClientTools` returns tool names as the server reports them (its comment
+  said they were prefixed with the server name), and the Notifications design examples use the
+  actual `emailNotification`, `wpxCommentNotification`, and `valueType` properties.
+
 ## [2.0.0] - 2026-10-20
 
 ### Breaking Changes (`@microsoft/agents-a365-observability`, `@microsoft/agents-a365-observability-hosting`, `@microsoft/agents-a365-observability-extensions-openai`, `@microsoft/agents-a365-observability-extensions-langchain`)

@@ -12,11 +12,14 @@ import { RuntimeConfigurationOptions } from './RuntimeConfigurationOptions';
  * resolution from async context (e.g., OpenTelemetry baggage) per-request.
  */
 export class RuntimeConfiguration {
+  /** The override functions passed to the constructor, or an empty object. */
   protected readonly overrides: RuntimeConfigurationOptions;
 
   /**
    * Parse an environment variable as a boolean.
    * Recognizes 'true', '1', 'yes', 'on' (case-insensitive) as true; all other values as false.
+   * @param envValue The environment variable value, or `undefined` if it isn't set.
+   * @returns `true` if the value is recognized as true; otherwise `false`.
    */
   public static parseEnvBoolean(envValue: string | undefined): boolean {
     if (!envValue) return false;
@@ -25,6 +28,9 @@ export class RuntimeConfiguration {
 
   /**
    * Parse an environment variable as an integer, returning fallback if invalid or not set.
+   * @param envValue The environment variable value, or `undefined` if it isn't set.
+   * @param fallback The value to return if `envValue` is empty or isn't an integer.
+   * @returns The parsed base-10 integer, or `fallback`.
    */
   public static parseEnvInt(envValue: string | undefined, fallback: number): number {
     if (!envValue) return fallback;
@@ -32,10 +38,22 @@ export class RuntimeConfiguration {
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
+  /**
+   * Creates a runtime configuration.
+   * @param overrides Optional override functions. Each one is called on every access of the
+   * matching property and takes precedence over the environment variable.
+   */
   constructor(overrides?: RuntimeConfigurationOptions) {
     this.overrides = overrides ?? {};
   }
 
+  /**
+   * The cluster category of the environment the agent runs in.
+   *
+   * @remarks
+   * Resolved in this order: the `clusterCategory` override, the `CLUSTER_CATEGORY` environment
+   * variable (case-insensitive; invalid values are ignored), then {@link ClusterCategory.prod}.
+   */
   get clusterCategory(): ClusterCategory {
     if (this.overrides.clusterCategory) {
       return this.overrides.clusterCategory();

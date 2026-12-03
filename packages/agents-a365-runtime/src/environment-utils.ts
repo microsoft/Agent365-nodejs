@@ -15,6 +15,10 @@ import { IConfigurationProvider } from './configuration/IConfigurationProvider';
 
 /**
  * Production MCP platform authentication scope.
+ *
+ * @remarks
+ * The value is `ea9ffc3e-8a23-4a7d-836d-234d7c7565c1/.default`.
+ *
  * @deprecated This constant is exported for backward compatibility only.
  * For new code, use `ToolingConfiguration.mcpPlatformAuthenticationScope` instead.
  */
@@ -27,8 +31,24 @@ export const PROD_MCP_PLATFORM_AUTHENTICATION_SCOPE = 'ea9ffc3e-8a23-4a7d-836d-2
  */
 export const PROD_OBSERVABILITY_CLUSTER_CATEGORY = 'prod';
 
-// Default environment names
+/**
+ * Environment name for production (`production`).
+ *
+ * @remarks
+ * Not used by the SDK to select behavior. To check for development mode, use
+ * {@link RuntimeConfiguration.isNodeEnvDevelopment} or
+ * {@link RuntimeConfiguration.isDevelopmentEnvironment}.
+ */
 export const PRODUCTION_ENVIRONMENT_NAME = 'production';
+
+/**
+ * Environment name for development (`Development`).
+ *
+ * @remarks
+ * Not used by the SDK to select behavior. To check for development mode, use
+ * {@link RuntimeConfiguration.isNodeEnvDevelopment} or
+ * {@link RuntimeConfiguration.isDevelopmentEnvironment}.
+ */
 export const DEVELOPMENT_ENVIRONMENT_NAME = 'Development';
 
 /**

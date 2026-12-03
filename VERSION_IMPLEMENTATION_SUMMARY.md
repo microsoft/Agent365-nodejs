@@ -1,5 +1,13 @@
 # ✅ Version Management - Implementation Complete
 
+> **Historical record (November 2025).** This file describes when dry-run mode was added to
+> `setVersion.js` and isn't kept up to date. Today the committed placeholder version is
+> `0.0.0-placeholder`, internal dependencies use `workspace:*`, `version.json` sets the base version
+> (`3.0.0-preview.{height}` for the 3.x releases), CI runs `node setVersion.js` **before** `pnpm build`,
+> and there is no `resetVersion.js` script (use `git checkout -- package.json packages/*/package.json`).
+> For the current process, see [VERSION_MANAGEMENT.md](VERSION_MANAGEMENT.md) and
+> [HOW_TO_RELEASE.md](HOW_TO_RELEASE.md).
+
 ## Summary of Changes
 
 The version management system has been updated to support **dry-run mode** for local builds, preventing accidental commits of auto-generated versions.
