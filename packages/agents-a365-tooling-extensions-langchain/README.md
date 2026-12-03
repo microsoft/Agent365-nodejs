@@ -7,7 +7,7 @@ LangChain integration for the Microsoft Agent 365 Tooling SDK. This package enab
 
 ## Requirements
 
-- Node.js 18.0.0 or later (the package's `engines` field). Some of its dependencies declare a later version: `langchain`, `@langchain/core`, and `@microsoft/agents-hosting` declare Node.js 20 or later, and `@langchain/mcp-adapters` declares Node.js 20.10.0 or later.
+- Node.js 22.0.0 or later. The package's `engines` field still says `>=18.0.0`, but `@microsoft/agents-hosting` 1.10 and later, which it installs by default, requires Node.js 22.0.0 or later (`langchain`, `@langchain/core`, and `@langchain/mcp-adapters` need Node.js 20 or later).
 - `@langchain/langgraph` (optional peer dependency) if you send chat history from a LangGraph graph with `sendChatHistoryAsync`.
 
 ## Installation

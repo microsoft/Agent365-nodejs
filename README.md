@@ -4,7 +4,7 @@
 [![npm Downloads](https://img.shields.io/npm/dm/@microsoft/agents-a365-runtime?label=Downloads&logo=npm)](https://www.npmjs.com/search?q=%40microsoft%2Fagents-a365)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/microsoft/Agent365-nodejs/.github/workflows/ci.yml?branch=main&label=Build&logo=github)](https://github.com/microsoft/Agent365-nodejs/actions)
 [![License](https://img.shields.io/github/license/microsoft/Agent365-nodejs?label=License)](LICENSE.md)
-[![Node.js Version](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js)](https://nodejs.org/)
+[![Node.js Version](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js)](https://nodejs.org/)
 [![Contributors](https://img.shields.io/github/contributors/microsoft/Agent365-nodejs?label=Contributors&logo=github)](https://github.com/microsoft/Agent365-nodejs/graphs/contributors)
 
 > #### Note:
@@ -46,7 +46,7 @@ The best way to consume this SDK is via our npm packages found here: [npmjs.com]
 
 ### Prerequisites
 
-- Node.js 18 or later. Every package declares `"node": ">=18.0.0"` in its `engines` field; some dependencies, such as `@microsoft/agents-hosting`, declare Node.js 20 or later. CI tests Node.js 18 and 20.
+- Node.js 22 or later. Every package still declares `"node": ">=18.0.0"` in its `engines` field, but `@microsoft/agents-hosting` 1.10 and later, which the packages install by default, requires Node.js 22.0.0 or later. CI currently tests Node.js 18 and 20 against the dependency versions pinned in the lockfile, not the latest ones.
 - pnpm package manager
 - Git
 

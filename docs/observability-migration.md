@@ -14,7 +14,7 @@ Verification snapshot: **2026-12-01**, published package **1.6.0** (first checke
 npm view @microsoft/opentelemetry version engines exports --json
 ```
 
-The remaining Agent365 SDK packages keep their own `engines` requirement of Node >=18 (some of their dependencies, such as `@microsoft/agents-hosting`, declare Node.js 20 or later); that is not a compatibility guarantee for the distro.
+The remaining Agent365 SDK packages still declare `engines` of Node >=18, but in practice need Node.js 22 or later because `@microsoft/agents-hosting` 1.10 and later requires it. Their requirement is not a compatibility guarantee for the distro, whose own range is narrower.
 
 ## What was removed
 

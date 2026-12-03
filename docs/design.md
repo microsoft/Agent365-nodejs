@@ -436,8 +436,9 @@ pnpm --filter @microsoft/agents-a365-tests test --runInBand --testPathPatterns=r
 
 ### Prerequisites
 
-- Node.js >= 18.0.0 (the `engines` value of every package). Some dependencies, such as
-  `@microsoft/agents-hosting`, declare Node.js 20 or later. CI tests Node.js 18 and 20.
+- Node.js 22 or later. The `engines` value of every package is still `>=18.0.0`, but
+  `@microsoft/agents-hosting` 1.10 and later requires Node.js 22.0.0 or later. CI currently tests
+  Node.js 18 and 20 against the dependency versions pinned in the lockfile.
 - pnpm 10.20.0+
 - Git
 

@@ -7,7 +7,7 @@ Agent notification services and models for handling user notifications in applic
 
 ## Requirements
 
-- Node.js 18.0.0 or later (the package's `engines` field). Some of its dependencies, such as `@microsoft/agents-hosting` and `@microsoft/agents-activity`, declare Node.js 20 or later.
+- Node.js 22.0.0 or later. The package's `engines` field still says `>=18.0.0`, but `@microsoft/agents-hosting` and `@microsoft/agents-activity` 1.10 and later, which it installs by default, require Node.js 22.0.0 or later.
 
 ## Installation
 

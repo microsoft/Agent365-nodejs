@@ -7,7 +7,7 @@ OpenAI Agents SDK integration for the Microsoft Agent 365 Tooling SDK. This pack
 
 ## Requirements
 
-- Node.js 18.0.0 or later (the package's `engines` field). Some of its dependencies, such as `@microsoft/agents-hosting`, declare Node.js 20 or later.
+- Node.js 22.0.0 or later. The package's `engines` field still says `>=18.0.0`, but `@microsoft/agents-hosting` 1.10 and later, which it installs by default, requires Node.js 22.0.0 or later.
 - The [OpenAI Agents SDK](https://www.npmjs.com/package/@openai/agents) (`@openai/agents`), which this package depends on.
 
 ## Installation
