@@ -14,7 +14,7 @@ Verification snapshot: **2026-10-30**, published package **1.5.0**. Its npm meta
 npm view @microsoft/opentelemetry version engines exports --json
 ```
 
-The remaining Agent365 SDK packages retain their own Node >=18 requirement; that is not a compatibility guarantee for the distro.
+The six maintained Agent365 v3 packages require Node.js >=22.12.0. Upgrade the application runtime before installing v3 and check the distro's engine requirement separately.
 
 ## What was removed
 

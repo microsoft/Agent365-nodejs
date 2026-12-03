@@ -36,7 +36,7 @@ Evaluate whether changes:
 - Maintain system design consistency across packages
 - Respect component boundaries and responsibilities
 - Align with established data flow patterns
-- Adhere to technical constraints (Node.js >=18, TypeScript strict mode)
+- Adhere to technical constraints (Node.js >=22.12.0, TypeScript strict mode)
 
 ### 3. Documentation Gaps
 

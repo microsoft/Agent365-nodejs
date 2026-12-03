@@ -411,7 +411,7 @@ pnpm --filter @microsoft/agents-a365-tests test --runInBand --testPathPatterns=r
 
 ### Prerequisites
 
-- Node.js >= 18.0.0
+- Node.js >= 22.12.0 (>= 22.13.0 to build and lint the workspace)
 - pnpm 10.20.0+
 - Git
 
