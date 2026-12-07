@@ -235,7 +235,7 @@ export class McpToolRegistrationService {
    * Call it when the turn that used the agent ends, for example in a `finally` block, whether or not
    * the servers were connected. Servers the agent shares with another agent (for example through
    * `agent.clone()`) are only removed from it, and servers you added yourself are kept and left open.
-   * Calling it again, or for an agent that `addToolServersToAgent` never registered on, does nothing.
+* Calling it again on that agent does nothing. Calling it on another agent does nothing only when that agent does not share SDK-created servers; a clone that still shares them has those servers removed and left open.
    *
    * If this isn't called, the servers a call created are closed once the agent and all of its
    * `agent.clone()` copies have been garbage collected: the cleanup follows the `agent.mcpServers`
