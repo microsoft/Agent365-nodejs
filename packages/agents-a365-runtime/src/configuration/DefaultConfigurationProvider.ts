@@ -34,10 +34,18 @@ export class DefaultConfigurationProvider<T extends RuntimeConfiguration>
 
   private readonly _configuration: T;
 
+  /**
+   * Creates a provider and the configuration instance it returns.
+   * @param factory Creates the configuration instance. It is called once, by this constructor.
+   */
   constructor(factory: () => T) {
     this._configuration = factory();
   }
 
+  /**
+   * Gets the configuration instance created by the factory passed to the constructor.
+   * @returns The same configuration instance on every call.
+   */
   getConfiguration(): T {
     return this._configuration;
   }

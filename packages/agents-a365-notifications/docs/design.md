@@ -52,15 +52,14 @@ app.onAgentNotification('agents:email', async (turnContext, turnState, notificat
 
 // Handle email notifications specifically
 app.onAgenticEmailNotification(async (turnContext, turnState, notification) => {
-  const emailRef = notification.emailReference;
-  console.log(`Email from: ${emailRef?.from}`);
-  console.log(`Subject: ${emailRef?.subject}`);
+  const email = notification.emailNotification;
+  console.log(`Email ID: ${email?.id}, conversation: ${email?.conversationId}`);
 });
 
 // Handle Word document notifications
 app.onAgenticWordNotification(async (turnContext, turnState, notification) => {
-  const comment = notification.wpxComment;
-  console.log(`Comment: ${comment?.comment}`);
+  const comment = notification.wpxCommentNotification;
+  console.log(`Comment ${comment?.subjectCommentId} in document ${comment?.documentId}`);
 });
 
 // Handle Excel notifications
@@ -73,9 +72,9 @@ app.onAgenticPowerPointNotification(async (turnContext, turnState, notification)
   // Handle PowerPoint-specific notification
 });
 
-// Handle all lifecycle events
+// Handle all lifecycle events; the event name is in valueType
 app.onLifecycleNotification(async (turnContext, turnState, notification) => {
-  console.log('Lifecycle event:', notification.notificationType);
+  console.log('Lifecycle event:', notification.valueType);
 });
 
 // Handle specific lifecycle events
@@ -91,6 +90,11 @@ app.onAgenticUserDeletedNotification(async (turnContext, turnState, notification
   console.log('User deleted');
 });
 ```
+
+The other lifecycle handlers are `onAgenticUserUndeletedNotification`, `onAgenticUserUpdatedNotification`,
+`onAgenticUserManagerUpdatedNotification`, `onAgenticUserEnabledNotification`, and
+`onAgenticUserDisabledNotification`. Each handler also accepts an optional route `rank` and
+`autoSignInHandlers`.
 
 ### AgentNotificationHandler Type ([agent-notification-handler.ts](../src/extensions/agent-notification-handler.ts))
 
@@ -122,20 +126,30 @@ type AgentNotificationHandler<TState extends TurnState = TurnState> = (
 | `USER_CREATED_LIFECYCLE_EVENT` | `agenticuseridentitycreated` | User creation event |
 | `USER_WORKLOAD_ONBOARDING_LIFECYCLE_EVENT` | `agenticuserworkloadonboardingupdated` | User onboarding event |
 | `USER_DELETED_LIFECYCLE_EVENT` | `agenticuserdeleted` | User deletion event |
+| `USER_UNDELETED_LIFECYCLE_EVENT` | `agenticuserundeleted` | User restored after deletion |
+| `USER_UPDATED_LIFECYCLE_EVENT` | `agenticuseridentityupdated` | User identity updated |
+| `USER_MANAGER_UPDATED_LIFECYCLE_EVENT` | `agenticusermanagerupdated` | User manager updated |
+| `USER_ENABLED_LIFECYCLE_EVENT` | `agenticuserenabled` | User enabled |
+| `USER_DISABLED_LIFECYCLE_EVENT` | `agenticuserdisabled` | User disabled |
 
 ## Data Models
 
 ### AgentNotificationActivity
 
-Wrapper for notification activity with typed notification data:
+Wrapper for notification activity with typed notification data, created by `createAgentNotificationActivity(activity)`:
 
 ```typescript
 interface AgentNotificationActivity {
-  activity: Activity;
+  wpxCommentNotification?: WpxComment;   // Set when the activity has a WpxComment entity
+  emailNotification?: EmailReference;    // Set when the activity has an emailNotification entity
   notificationType: NotificationType;
-  emailReference?: EmailReference;
-  emailResponse?: EmailResponse;
-  wpxComment?: WPXComment;
+  conversation?: ConversationAccount;
+  from: ChannelAccount;
+  recipient: ChannelAccount;
+  channelData: unknown;
+  text: string;
+  valueType: string;                     // Lifecycle event name for lifecycle notifications
+  value: unknown;
 }
 ```
 
@@ -143,42 +157,48 @@ interface AgentNotificationActivity {
 
 ```typescript
 enum NotificationType {
-  Email = 'Email',
-  Word = 'Word',
-  Excel = 'Excel',
-  PowerPoint = 'PowerPoint',
-  Lifecycle = 'Lifecycle',
-  Unknown = 'Unknown'
+  Unknown = 0,
+  WpxComment = 1,
+  EmailNotification = 2,
+  AgentLifecycleNotification = 3,
 }
 ```
 
 ### EmailReference ([email-reference.ts](../src/models/email-reference.ts))
 
 ```typescript
-interface EmailReference {
-  messageId?: string;
-  from?: string;
-  to?: string[];
-  cc?: string[];
-  subject?: string;
-  receivedDateTime?: string;
-  bodyPreview?: string;
-  webLink?: string;
+interface EmailReference extends Entity {
+  type: 'emailNotification';
+  id?: string;
+  conversationId?: string;
+  htmlBody?: string;
 }
 ```
 
-### WPXComment ([wpx-comment.ts](../src/models/wpx-comment.ts))
+Use `isEmailReference(entity)` to test an entity and `createEmailReference(id, conversationId, htmlBody)` to create one.
+
+### EmailResponse ([email-response.ts](../src/models/email-response.ts))
+
+```typescript
+interface EmailResponse extends Entity {
+  type: 'emailResponse';
+  htmlBody?: string;
+}
+```
+
+`createEmailResponseActivity(htmlBody)` returns a message activity that contains an `EmailResponse` entity.
+
+### WpxComment ([wpx-comment.ts](../src/models/wpx-comment.ts))
 
 Used for Word, PowerPoint, and Excel comment notifications:
 
 ```typescript
-interface WPXComment {
-  comment?: string;
+interface WpxComment extends Entity {
+  type: 'WpxComment';
+  odataId?: string;
   documentId?: string;
-  documentName?: string;
-  webLink?: string;
-  author?: string;
-  createdDateTime?: string;
+  initiatingCommentId?: string;
+  subjectCommentId?: string;
 }
 ```
 
@@ -261,19 +281,19 @@ src/
 ### Email Notification Handler
 
 ```typescript
+import { createEmailResponseActivity } from '@microsoft/agents-a365-notifications';
+
 app.onAgenticEmailNotification(async (turnContext, turnState, notification) => {
-  const email = notification.emailReference;
+  const email = notification.emailNotification;
 
   if (email) {
-    console.log(`New email from: ${email.from}`);
-    console.log(`Subject: ${email.subject}`);
-    console.log(`Preview: ${email.bodyPreview}`);
+    console.log(`New email ${email.id} in conversation ${email.conversationId}`);
 
     // Process the email
     await processEmail(email);
 
-    // Send response
-    await turnContext.sendActivity(`Processed email: ${email.subject}`);
+    // Send an email response
+    await turnContext.sendActivity(createEmailResponseActivity('<p>Processed your email.</p>'));
   }
 });
 ```
@@ -283,8 +303,7 @@ app.onAgenticEmailNotification(async (turnContext, turnState, notification) => {
 ```typescript
 app.onAgenticUserCreatedNotification(async (turnContext, turnState, notification) => {
   // User identity was created - initialize user state
-  const activity = notification.activity;
-  const userId = activity.from?.id;
+  const userId = notification.from?.id;
 
   await initializeUserState(userId);
   console.log(`Initialized state for user: ${userId}`);
@@ -297,7 +316,7 @@ app.onAgenticUserCreatedNotification(async (turnContext, turnState, notification
 // Handle all notifications from a specific channel
 app.onAgentNotification('agents:email', async (turnContext, turnState, notification) => {
   switch (notification.notificationType) {
-    case NotificationType.Email:
+    case NotificationType.EmailNotification:
       // Handle email
       break;
     default:

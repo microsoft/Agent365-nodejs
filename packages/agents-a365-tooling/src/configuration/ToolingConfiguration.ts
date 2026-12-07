@@ -20,6 +20,8 @@ const PROD_MCP_PLATFORM_AUTHENTICATION_SCOPE = 'ea9ffc3e-8a23-4a7d-836d-234d7c75
  * @param sharedScope The configured shared scope (mcpPlatformAuthenticationScope).
  *   Defaults to the prod ATG scope so that external callers without a custom config
  *   continue to work without passing the argument.
+ * @returns The scope to request: `<audience>/<scope>` or `<audience>/.default` for a V2 server, or
+ *   `sharedScope` for a V1 server.
  */
 export function resolveTokenScopeForServer(
   server: MCPServerConfig,
@@ -59,17 +61,29 @@ function normalizeUrl(url: string): string {
  * Inherits runtime settings and adds tooling-specific settings.
  */
 export class ToolingConfiguration extends RuntimeConfiguration {
-  // Type-safe access to tooling overrides
+  /** The override functions passed to the constructor, typed as tooling options. */
   protected get toolingOverrides(): ToolingConfigurationOptions {
     return this.overrides as ToolingConfigurationOptions;
   }
 
+  /**
+   * Creates a tooling configuration.
+   * @param overrides Optional override functions. Each one is called on every access of the
+   * matching property and takes precedence over the environment variable.
+   */
   constructor(overrides?: ToolingConfigurationOptions) {
     super(overrides);
   }
 
   // Inherited: clusterCategory, isDevelopmentEnvironment, isNodeEnvDevelopment
 
+  /**
+   * The base URL of the MCP platform, without a trailing slash.
+   *
+   * @remarks
+   * Resolved in this order: the `mcpPlatformEndpoint` override, the `MCP_PLATFORM_ENDPOINT`
+   * environment variable, then `https://agent365.svc.cloud.microsoft`.
+   */
   get mcpPlatformEndpoint(): string {
     const override = this.toolingOverrides.mcpPlatformEndpoint?.();
     if (override) return normalizeUrl(override);
@@ -111,6 +125,8 @@ export class ToolingConfiguration extends RuntimeConfiguration {
    * Returns the dev-mode bearer token for an MCP server by name.
    * Checks BEARER_TOKEN_<SERVERNAME_UPPER> first, then falls back to BEARER_TOKEN.
    * Returns undefined when the variable is not set (no Authorization header will be attached).
+   * @param mcpServerName The name of the MCP server.
+   * @returns The bearer token, or `undefined` if neither environment variable is set.
    */
   getBearerTokenForServer(mcpServerName: string): string | undefined {
     const key = mcpServerName.toUpperCase();
@@ -122,6 +138,8 @@ export class ToolingConfiguration extends RuntimeConfiguration {
    * is explicitly set for the given server, false when only the shared BEARER_TOKEN fallback
    * would be used. Used to detect V2 servers that are silently falling back to a
    * wrong-audience token in dev mode.
+   * @param mcpServerName The name of the MCP server.
+   * @returns `true` if `BEARER_TOKEN_<SERVERNAME_UPPER>` is set to a non-empty value; otherwise `false`.
    */
   hasPerServerBearerToken(mcpServerName: string): boolean {
     const key = mcpServerName.toUpperCase();

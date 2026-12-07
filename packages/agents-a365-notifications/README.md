@@ -5,6 +5,10 @@
 
 Agent notification services and models for handling user notifications in applications built with the Microsoft Agent 365 SDK. This package provides type-safe notification handling for email, Word comments, and other collaboration scenarios.
 
+## Requirements
+
+- Node.js 22.12.0 or later.
+
 ## Installation
 
 ```bash
@@ -13,14 +17,33 @@ npm install @microsoft/agents-a365-notifications
 
 ## Usage
 
+Importing the package adds notification routing methods to `AgentApplication` from `@microsoft/agents-hosting`:
+
+```typescript
+import { createEmailResponseActivity } from '@microsoft/agents-a365-notifications';
+
+app.onAgenticEmailNotification(async (context, _state, notification) => {
+  const email = notification.emailNotification;
+  await context.sendActivity(createEmailResponseActivity(`<p>Received ${email?.id}</p>`));
+});
+
+app.onLifecycleNotification(async (_context, _state, notification) => {
+  console.log(`Lifecycle event: ${notification.valueType}`);
+});
+```
+
+Other methods handle Word, Excel, and PowerPoint notifications (`onAgenticWordNotification`, `onAgenticExcelNotification`, `onAgenticPowerPointNotification`) and individual lifecycle events, such as `onAgenticUserCreatedNotification`.
+
 For detailed usage examples and implementation guidance, see the [Microsoft Agent 365 Notification Documentation](https://learn.microsoft.com/microsoft-agent-365/developer/notification?tabs=nodejs).
 
 ## Support
 
-For issues, questions, or feedback:
+For help, see [SUPPORT.md](https://github.com/microsoft/Agent365-nodejs/blob/main/SUPPORT.md):
 
-- File issues in the [GitHub Issues](https://github.com/microsoft/Agent365-nodejs/issues) section
-- See the [main documentation](../../README.md) for more information
+- File bugs and feature requests in [GitHub Issues](https://github.com/microsoft/Agent365-nodejs/issues).
+- For how-to guidance, see the [Microsoft Agent 365 developer documentation](https://learn.microsoft.com/microsoft-agent-365/developer/).
+- Report security issues as described in [SECURITY.md](https://github.com/microsoft/Agent365-nodejs/blob/main/SECURITY.md), not in GitHub Issues.
+- For release notes, see the [CHANGELOG](https://github.com/microsoft/Agent365-nodejs/blob/main/CHANGELOG.md).
 
 ## Trademarks
 
@@ -30,4 +53,4 @@ For issues, questions, or feedback:
 
 Copyright (c) Microsoft Corporation. All rights reserved.
 
-Licensed under the MIT License - see the [LICENSE](../../LICENSE.md) file for details
+Licensed under the MIT License - see the [LICENSE](https://github.com/microsoft/Agent365-nodejs/blob/main/LICENSE.md) file for details.

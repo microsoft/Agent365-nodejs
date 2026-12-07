@@ -22,7 +22,14 @@ type TokenAcquirer = (server: MCPServerConfig, scope: string) => Promise<string 
 
 /**
  * Service responsible for discovering and normalizing MCP (Model Context Protocol)
- * tool servers and producing configuration objects consumable by the Claude SDK.
+ * tool servers and producing configuration objects consumable by the orchestrator extensions
+ * (OpenAI, LangChain, and Claude).
+ *
+ * @remarks
+ * When `ToolingConfiguration.useToolingManifest` is true (by default, when `NODE_ENV` is
+ * `development`, case-insensitive), servers are read from `ToolingManifest.json` in the current
+ * working directory or the entry script's directory. Otherwise, they're discovered from the
+ * Agent 365 tooling gateway.
  */
 export class McpToolServerConfigurationService {
   private readonly logger = console;
@@ -251,9 +258,18 @@ export class McpToolServerConfigurationService {
   }
 
   /**
-   * Connect to the MCP server and return tools with names prefixed by the server name.
-   * The server session is ended and the connection closed before this method returns.
-   * Throws if the server URL is missing or the client fails to list tools.
+   * Connects to an MCP server and lists its tools.
+   *
+   * @remarks
+   * The server session is ended and the connection closed before this method returns, also when
+   * listing the tools fails. Tool names are returned as the server reports them; the Claude extension
+   * adds the `mcp__<serverName>__` prefix itself.
+   *
+   * @param mcpServerName The name of the MCP server. It is used to name the MCP client and in log messages.
+   * @param mcpServerConfig The server configuration, typically one returned by
+   * {@link McpToolServerConfigurationService.listToolServers}. Its `headers` are sent with each request.
+   * @returns A promise that resolves to the tools the server lists.
+   * @throws Error if the configuration or its URL is missing, or if connecting or listing the tools fails.
    */
   async getMcpClientTools(mcpServerName: string, mcpServerConfig: MCPServerConfig): Promise<McpClientTool[]> {
     if (!mcpServerConfig) {

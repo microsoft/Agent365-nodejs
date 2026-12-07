@@ -12,6 +12,10 @@ import { RuntimeConfigurationOptions } from '@microsoft/agents-a365-runtime';
  * - isNodeEnvDevelopment
  */
 export type ToolingConfigurationOptions = RuntimeConfigurationOptions & {
+  /**
+   * Override for the MCP platform base URL.
+   * Falls back to MCP_PLATFORM_ENDPOINT env var, then `https://agent365.svc.cloud.microsoft`.
+   */
   mcpPlatformEndpoint?: () => string;
   /**
    * Override for using ToolingManifest.json vs gateway discovery.
