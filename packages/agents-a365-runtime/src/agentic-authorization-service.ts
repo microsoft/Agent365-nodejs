@@ -32,6 +32,16 @@ export class AgenticAuthenticationService {
    * @param turnContext The turn context for the current request.
    * @param scopes The OAuth scopes to request. Should be obtained from the appropriate configuration (e.g., ToolingConfiguration.mcpPlatformAuthenticationScope).
    * @returns The token string, or empty string if no token was returned.
+   *
+   * @example
+   * ```typescript
+   * import { AgenticAuthenticationService } from '@microsoft/agents-a365-runtime';
+   * import { defaultToolingConfigurationProvider } from '@microsoft/agents-a365-tooling';
+   *
+   * const scope = defaultToolingConfigurationProvider.getConfiguration().mcpPlatformAuthenticationScope;
+   * const token = await AgenticAuthenticationService.GetAgenticUserToken(
+   *   authorization, 'agentic', turnContext, [scope]);
+   * ```
    */
   public static async GetAgenticUserToken(
     authorization: Authorization,

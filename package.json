@@ -44,35 +44,33 @@
     "directory": "nodejs"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.13.0"
   },
   "packageManager": "pnpm@10.20.0",
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@typescript-eslint/eslint-plugin": "^8.47.0",
-    "@typescript-eslint/parser": "^8.47.0",
-    "eslint": "^9.39.1",
-    "jest": "^30.2.0",
-    "nerdbank-gitversioning": "^3.9.50",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.47.0"
+    "@eslint/js": "catalog:",
+    "@typescript-eslint/eslint-plugin": "catalog:",
+    "@typescript-eslint/parser": "catalog:",
+    "eslint": "catalog:",
+    "jest": "catalog:",
+    "nerdbank-gitversioning": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
   },
   "dependencies": {
     "globals": "^16.5.0",
-    "jiti": "^2.6.1"
+    "jiti": "catalog:"
   },
   "pnpm": {
     "overrides": {
       "@grpc/grpc-js": "^1.14.4",
       "@types/uuid": "^9.0.8",
-      "axios": "^1.16.0",
+      "axios": "^1.21.1",
       "fast-uri": "^3.1.2",
-      "hono": "^4.13.5",
-      "langsmith": "^0.8.0",
+      "hono": "^4.13.22",
       "protobufjs": "^7.5.6",
       "uuid": "^11.1.1",
-      "ws": "^8.21.3",
-      "zod": "^4.1.12"
+      "ws": "^8.23.0"
     }
   }
 }

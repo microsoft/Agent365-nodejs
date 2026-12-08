@@ -1,3 +1,6 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+
 import { Entity } from '@microsoft/agents-activity';
 
 /**
@@ -32,6 +35,8 @@ export const EMAIL_NOTIFICATION_TYPE = 'emailNotification';
 
 /**
  * Type guard to check if an entity is an EmailReference.
+ * @param entity The activity entity to check.
+ * @returns `true` if the entity's type is `emailNotification` (case-insensitive); otherwise `false`.
  */
 export function isEmailReference(entity: Entity): entity is EmailReference {
   return entity?.type?.toLowerCase() === EMAIL_NOTIFICATION_TYPE.toLowerCase();
@@ -39,6 +44,10 @@ export function isEmailReference(entity: Entity): entity is EmailReference {
 
 /**
  * Factory function to create an EmailReference entity.
+ * @param id Optional ID of the email.
+ * @param conversationId Optional conversation ID associated with the email.
+ * @param htmlBody Optional HTML body content of the email.
+ * @returns An EmailReference entity with type `emailNotification`.
  */
 export function createEmailReference(
   id?: string,

@@ -138,10 +138,13 @@ import {
 
 const service = new McpToolServerConfigurationService();
 
-// Discover available tool servers
+// Discover tool servers for the current turn. When the token argument is omitted,
+// a token is obtained by token exchange through the auth handler.
 const servers = await service.listToolServers(
-  agenticAppId,
-  bearerToken,
+  turnContext,
+  authorization,
+  'agentic',                              // auth handler name
+  undefined,                              // optional bearer token
   { orchestratorName: 'MyOrchestrator' }
 );
 
@@ -149,7 +152,7 @@ for (const server of servers) {
   console.log(`Tool: ${server.mcpServerName}`);
   console.log(`URL: ${server.url}`);
 
-  // Get tools from the server
+  // Get tools from the server. The MCP session is ended before this returns.
   const tools = await service.getMcpClientTools(
     server.mcpServerName,
     server
@@ -166,6 +169,23 @@ Framework-specific adapters for MCP tool integration:
 | `tooling-extensions-claude` | Claude SDK integration | [design.md](../packages/agents-a365-tooling-extensions-claude/docs/design.md) |
 | `tooling-extensions-langchain` | LangChain integration | [design.md](../packages/agents-a365-tooling-extensions-langchain/docs/design.md) |
 | `tooling-extensions-openai` | OpenAI Agents SDK integration | [design.md](../packages/agents-a365-tooling-extensions-openai/docs/design.md) |
+
+**Per-turn pattern (v3):** `addToolServersToAgent` configures the MCP servers with the request headers of the
+current turn and removes the MCP servers or tools an earlier call added. Build the agent (OpenAI,
+LangChain) or the options (Claude) for each turn, and don't share them between turns that run at the same
+time. For OpenAI and LangChain, call `closeToolServers(agent)` in a `finally` block when the turn ends;
+for LangChain, pass the agent that `addToolServersToAgent` returned. The Claude extension keeps no MCP
+connection open, so it has no `closeToolServers`.
+
+```typescript
+const agent = new Agent({ name: 'Assistant' });           // OpenAI: build per turn
+try {
+  await toolService.addToolServersToAgent(agent, authorization, 'agentic', turnContext, '');
+  // Connect agent.mcpServers, then run the agent.
+} finally {
+  await toolService.closeToolServers(agent);
+}
+```
 
 ### 4. Notifications (`@microsoft/agents-a365-notifications`)
 
@@ -186,6 +206,11 @@ Agent notification and lifecycle event handling.
 | `onAgenticUserCreatedNotification()` | User creation event handler |
 | `onAgenticUserWorkloadOnboardingNotification()` | User onboarding event handler |
 | `onAgenticUserDeletedNotification()` | User deletion event handler |
+| `onAgenticUserUndeletedNotification()` | User restored event handler |
+| `onAgenticUserUpdatedNotification()` | User identity updated event handler |
+| `onAgenticUserManagerUpdatedNotification()` | User manager updated event handler |
+| `onAgenticUserEnabledNotification()` | User enabled event handler |
+| `onAgenticUserDisabledNotification()` | User disabled event handler |
 
 **Usage Example:**
 
@@ -197,13 +222,13 @@ const app = new AgentApplication();
 
 // Handle email notifications
 app.onAgenticEmailNotification(async (turnContext, turnState, notification) => {
-  const emailRef = notification.emailReference;
-  console.log(`Received email notification: ${emailRef?.subject}`);
+  const email = notification.emailNotification;
+  console.log(`Received email notification: ${email?.id}`);
 });
 
-// Handle lifecycle events
+// Handle lifecycle events; the event name is in valueType
 app.onLifecycleNotification(async (turnContext, turnState, notification) => {
-  console.log(`Lifecycle event: ${notification.notificationType}`);
+  console.log(`Lifecycle event: ${notification.valueType}`);
 });
 ```
 
@@ -411,7 +436,7 @@ pnpm --filter @microsoft/agents-a365-tests test --runInBand --testPathPatterns=r
 
 ### Prerequisites
 
-- Node.js >= 18.0.0
+- Node.js >= 22.12.0 (>= 22.13.0 to build and lint the workspace)
 - pnpm 10.20.0+
 - Git
 
@@ -474,8 +499,10 @@ runtime → notifications
 
 ## External Resources
 
-- [Microsoft Agent 365 Developer Documentation](https://learn.microsoft.com/en-us/javascript/api/agent365-sdk-node/agent365-overview?view=agent365-sdk-node-latest)
+- [Microsoft Agent 365 Developer Documentation](https://learn.microsoft.com/microsoft-agent-365/developer/)
+- [Microsoft Agent 365 SDK for Node.js API reference](https://learn.microsoft.com/javascript/api/agent365-sdk-node/agent365-overview?view=agent365-sdk-node-latest)
 - [Microsoft 365 Agents SDK Documentation](https://learn.microsoft.com/microsoft-365/agents-sdk/)
-- [OpenTelemetry Node.js Documentation](https://opentelemetry.io/docs/languages/js/)
+- [Microsoft OpenTelemetry distro for JavaScript](https://github.com/microsoft/opentelemetry-distro-javascript) (replaces the retired Observability packages)
 - [Model Context Protocol Specification](https://modelcontextprotocol.io/)
 - [GitHub Repository](https://github.com/microsoft/Agent365-nodejs)
+- [Support](../SUPPORT.md)

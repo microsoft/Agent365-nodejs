@@ -45,14 +45,18 @@ import { McpToolServerConfigurationService } from '@microsoft/agents-a365-toolin
 
 const service = new McpToolServerConfigurationService();
 
-// Discover tool servers
+// Discover tool servers for the current turn. When the token argument is omitted,
+// a token is obtained by token exchange through the auth handler.
 const servers = await service.listToolServers(
-  agenticAppId,
-  bearerToken,
+  turnContext,
+  authorization,
+  'agentic',                              // auth handler name
+  undefined,                              // optional bearer token
   { orchestratorName: 'MyOrchestrator' }
 );
 
-// Get tools from a specific server
+// Get tools from a specific server. The MCP session is ended before this returns.
+const [server] = servers;
 const tools = await service.getMcpClientTools(
   server.mcpServerName,
   server

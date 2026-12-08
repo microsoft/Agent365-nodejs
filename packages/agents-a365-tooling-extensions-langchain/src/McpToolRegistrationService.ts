@@ -81,11 +81,15 @@ async function closeMcpClient(client: MultiServerMCPClient): Promise<void> {
 }
 
 /**
- * Discover MCP servers and list tools formatted for the LangChain Orchestrator.
- * Uses listToolServers to fetch server configs and getTools to enumerate tools.
+ * Discovers the MCP tool servers available to an agent and registers their tools with a LangChain agent.
  *
  * Also provides methods to send chat history to the MCP platform for
  * real-time threat protection (RTP) analysis.
+ *
+ * @remarks
+ * For each turn, call {@link McpToolRegistrationService.addToolServersToAgent}, use the agent it returns
+ * for that turn, and call {@link McpToolRegistrationService.closeToolServers} with that agent in a
+ * `finally` block when the turn ends.
  */
 export class McpToolRegistrationService {
   private readonly configService: McpToolServerConfigurationService;
@@ -102,19 +106,53 @@ export class McpToolRegistrationService {
   }
 
   /**
-   * Registers MCP tool servers and updates agent options with discovered tools and server configs.
-   * Call this to enable dynamic LangChain tool access based on the current MCP environment.
+   * Discovers the MCP tool servers for the current turn and returns a new LangChain agent that has
+   * their tools.
    *
-   * Returns a new agent whose MCP tools carry the request headers of this call. The MCP client
-   * behind them stays connected until {@link closeToolServers} is called with the returned agent,
-   * so build the agent for each turn and call closeToolServers when the turn ends. If the returned
-   * agent is passed back in, the MCP client of that earlier call is closed first.
-   * @param agent The LangChain Agent instance to which MCP servers will be added.
+   * @remarks
+   * Returns a new agent created from `agent.options`, whose MCP tools carry the request headers of
+   * this call. The agent you pass in isn't changed. The MCP client behind the new agent's tools stays
+   * connected until {@link McpToolRegistrationService.closeToolServers} is called with the returned
+   * agent, so call it in a `finally` block when the turn ends.
+   *
+   * MCP tools an earlier call added are not copied into the returned agent; tools you add yourself
+   * are. If the agent you pass in was returned by an earlier call, the MCP client of that call is
+   * closed first, after its server sessions are ended, even if this call then fails. If a server fails
+   * to connect, the sessions of the servers that did connect are ended and their connections closed
+   * before the error is thrown.
+   *
+   * @param agent The LangChain agent whose options and tools the returned agent starts from.
    * @param authorization Authorization object for token exchange.
    * @param authHandlerName The name of the auth handler to use for token exchange.
    * @param turnContext The TurnContext of the current request.
-   * @param authToken Optional bearer token for MCP server access.
-   * @returns The updated Agent instance with registered MCP servers.
+   * @param authToken Bearer token for MCP server access. Pass an empty string to obtain one through
+   * `authorization` and `authHandlerName` for the configured `mcpPlatformAuthenticationScope`.
+   * @returns A new agent with the agent's own tools and this turn's MCP tools. Pass it to
+   * `closeToolServers` when the turn ends.
+   * @throws Error if `agent` is missing, if the token is missing, malformed, or expired, if server
+   * discovery fails, or if an MCP server fails to connect.
+   *
+   * @example
+   * ```typescript
+   * import { createAgent } from 'langchain';
+   * import { McpToolRegistrationService } from '@microsoft/agents-a365-tooling-extensions-langchain';
+   *
+   * const toolService = new McpToolRegistrationService();
+   *
+   * app.onActivity('message', async (context) => {
+   *   // Build the agent for this turn only.
+   *   const baseAgent = createAgent({ model: 'openai:gpt-4o-mini', tools: [] });
+   *   const agent = await toolService.addToolServersToAgent(baseAgent, app.authorization, 'agentic', context, '');
+   *   try {
+   *     const result = await agent.invoke({
+   *       messages: [{ role: 'user', content: context.activity.text ?? '' }],
+   *     });
+   *     await context.sendActivity(String(result.messages.at(-1)?.content ?? ''));
+   *   } finally {
+   *     await toolService.closeToolServers(agent);
+   *   }
+   * });
+   * ```
    */
   async addToolServersToAgent(
     agent: ReactAgent,
@@ -202,18 +240,33 @@ export class McpToolRegistrationService {
   }
 
   /**
-   * Closes the MCP client behind an agent that {@link addToolServersToAgent} returned, after ending
-   * the session on each of its MCP servers. Call it when the turn that used the agent ends, for
-   * example in a `finally` block. The agent's MCP tools, and those of its withConfig() copies, stop
-   * working once it returns.
+   * Closes the MCP client behind an agent that {@link McpToolRegistrationService.addToolServersToAgent}
+   * returned, after ending the session on each of its MCP servers.
    *
-   * Does nothing if the agent wasn't returned by addToolServersToAgent (for example a withConfig()
+   * @remarks
+   * Call it when the turn that used the agent ends, for example in a `finally` block. The agent's MCP
+   * tools, and those of its `withConfig()` copies, stop working once it returns.
+   *
+   * Does nothing if the agent wasn't returned by addToolServersToAgent (for example a `withConfig()`
    * copy of it) or its client is already closed. If this isn't called, the client is closed once the
    * returned agent and every agent sharing its tools array have been garbage collected: its
-   * withConfig() copies, and agents created from a copy of its options. Don't copy its MCP tools into
-   * an array of your own: the client would be closed once the agent's array is collected, even while
-   * your array still holds them.
+   * `withConfig()` copies, and agents created from a copy of its options. When that happens depends on
+   * the garbage collector, so don't rely on it. Don't copy its MCP tools into an array of your own: the
+   * client would be closed once the agent's array is collected, even while your array still holds them.
+   *
    * @param agent An agent returned by addToolServersToAgent.
+   * @returns A promise that settles once the server sessions are ended and the client is closed.
+   * Errors from ending a session or closing the client are ignored.
+   *
+   * @example
+   * ```typescript
+   * const agent = await toolService.addToolServersToAgent(baseAgent, app.authorization, 'agentic', context, '');
+   * try {
+   *   await agent.invoke({ messages: [{ role: 'user', content: 'Hello' }] });
+   * } finally {
+   *   await toolService.closeToolServers(agent);
+   * }
+   * ```
    */
   async closeToolServers(agent: ReactAgent): Promise<void> {
     const client = mcpClientByAgent.get(agent);

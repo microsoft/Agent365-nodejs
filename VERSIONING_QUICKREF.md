@@ -29,9 +29,11 @@
 
 ### Check Current Version
 ```bash
-node setVersion.js
-# Look for output: "Setting package version to: X.X.X-preview.XXX"
+node setVersion.js --dry-run
+# Look for output: "📦 Calculated version: X.X.X-preview.XXX"
 ```
+
+The base version is set in `version.json`. For v3 previews it is `3.0.0-preview.{height}`; for the stable release it must be `3.0.0`.
 
 ### Bump Major Version (Breaking Changes)
 Edit `version.json`:
@@ -58,15 +60,17 @@ Edit `version.json`:
 ```
 
 ### Create a Stable Release
+
+First commit the exact stable version in `version.json` and finalize the changelog. Branch and tag that approved commit; a tag alone does not remove a preview suffix.
 ```bash
 # 1. Create release branch
 git checkout -b release/v1.0
 
 # 2. Tag the release
-git tag v1.0.0
+git tag -a v1.0.0 -m "Release version 1.0.0"
 
 # 3. Push branch and tag
-git push origin release/v1.0 --tags
+git push origin release/v1.0 v1.0.0
 
 # Version will be: 1.0.0 (no -preview suffix)
 ```
@@ -105,21 +109,21 @@ git push origin release/v1.0 --tags
 └─────────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────────┐
-│ 2. Install dependencies                         │
-│    npm ci                                       │
+│ 2. Install dependencies & lint                  │
+│    pnpm install --frozen-lockfile && pnpm lint  │
 └─────────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────────┐
-│ 3. Lint & Build                                 │
-│    npm run lint && npm run build                │
-└─────────────────────────────────────────────────┘
-                    ↓
-┌─────────────────────────────────────────────────┐
-│ 4. Set Version (NEW!)                           │
+│ 3. Set Version                                  │
 │    node setVersion.js                           │
 │    • Reads git history                          │
 │    • Calculates version                         │
 │    • Updates all package.json files             │
+└─────────────────────────────────────────────────┘
+                    ↓
+┌─────────────────────────────────────────────────┐
+│ 4. Build & Type check                           │
+│    pnpm build && pnpm typecheck                 │
 └─────────────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────────────┐
@@ -135,7 +139,7 @@ git push origin release/v1.0 --tags
 ### Problem: "Cannot find module 'nerdbank-gitversioning'"
 **Solution**: 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ### Problem: Version shows as "0.0.0" in CI
@@ -169,7 +173,7 @@ npm install
 
 - **Semantic Versioning**: https://semver.org/
 - **Nerdbank.GitVersioning**: https://github.com/dotnet/Nerdbank.GitVersioning
-- **Our Implementation**: See `VERSIONING_MIGRATION.md`
+- **Our Implementation**: See [VERSION_MANAGEMENT.md](VERSION_MANAGEMENT.md) and [HOW_TO_RELEASE.md](HOW_TO_RELEASE.md)
 
 ---
 
@@ -184,4 +188,4 @@ npm install
 ---
 
 **Last Updated**: November 2, 2025  
-**Questions?** Contact the DevOps team or check `VERSIONING_MIGRATION.md`
+**Questions?** See [SUPPORT.md](SUPPORT.md) or check [VERSION_MANAGEMENT.md](VERSION_MANAGEMENT.md)

@@ -62,32 +62,34 @@ Use when:
 
 ### Step 1: Update Version Configuration
 
+For a stable release, set `"version"` to the exact version without a preview suffix (for example, `"3.0.0"`). Use `-preview.{height}` only for prereleases.
+
 **For Major Release (e.g., 1.x.x → 2.0.0):**
 ```bash
 # Edit version.json
 # Change: "version": "1.x.x-preview.{height}"
-# To:     "version": "2.0.0-preview.{height}"
+# To:     "version": "2.0.0"
 ```
 
 **For Minor Release (e.g., 1.0.x → 1.1.0):**
 ```bash
 # Edit version.json
 # Change: "version": "1.0.x-preview.{height}"
-# To:     "version": "1.1.0-preview.{height}"
+# To:     "version": "1.1.0"
 ```
 
 **For Patch Release (e.g., 1.0.0 → 1.0.1):**
 ```bash
 # Edit version.json
 # Change: "version": "1.0.0-preview.{height}"
-# To:     "version": "1.0.1-preview.{height}"
+# To:     "version": "1.0.1"
 ```
 
 **Example `version.json` for version 1.1.0:**
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
-  "version": "1.1.0-preview.{height}",
+  "version": "1.1.0",
   "publicReleaseRefSpec": [
     "^refs/heads/main$",
     "^refs/heads/master$",
@@ -148,9 +150,7 @@ git push origin v1.1.0
 
 ### Step 5: Verify Version Generation
 
-The version will automatically be calculated as a stable release (without `-preview` suffix) because:
-1. The branch matches `release/v*` pattern
-2. The tag matches `v*` pattern
+Verify that the tag points to the commit with the stable `version.json`. A matching release branch or tag does not strip an explicit `-preview.{height}` suffix.
 
 ```bash
 # Clone fresh to test
@@ -256,6 +256,8 @@ Verify that `packages.json` lists exactly the six maintained packages at the int
 ```shell
 pnpm publish artifacts/release-candidate/microsoft-agents-a365-runtime-<version>.tgz --access public
 ```
+
+For a prerelease version (for example `3.0.0-preview.<n>`), also pass `--tag next` so the `latest` dist-tag keeps pointing at the newest stable release. Check the result with `npm view @microsoft/agents-a365-runtime dist-tags`.
 
 Repeat only for receipt-listed maintained packages; do not use wildcard publishing or cached drops. CI uploads only its fresh inspected directory and does not publish. External publishers must independently enforce the six-package allowlist and approved commit/receipt; these changes cannot protect old branches, revoke registry credentials, or invalidate already cached artifacts.
 
@@ -374,6 +376,7 @@ Use this checklist for each release:
 
 **Solution**: 
 - Verify tag name matches pattern: `v{MAJOR}.{MINOR}.{PATCH}`
+- Check that `version.json` at the tag contains that exact version without `-preview.{height}`
 - Check `publicReleaseRefSpec` in `version.json`
 - Ensure checkout includes tags: `git fetch --tags`
 
@@ -430,7 +433,7 @@ git push origin main
 ```bash
 # 1. Update version.json
 # Change: "version": "1.5.2-preview.{height}"
-# To:     "version": "2.0.0-preview.{height}"
+# To:     "version": "2.0.0"
 
 git add version.json
 git commit -m "Bump to v2.0.0 for major release"
@@ -444,8 +447,9 @@ git tag -a v2.0.0 -m "Release version 2.0.0"
 git push origin v2.0.0
 
 # 3. Build and verify
-npm ci && npm run build && npm test
+pnpm install --frozen-lockfile
 node setVersion.js  # Should output: 2.0.0
+pnpm build && pnpm test
 ```
 
 ### Example 2: Minor Release (1.1.0 → 1.2.0)
@@ -453,7 +457,7 @@ node setVersion.js  # Should output: 2.0.0
 ```bash
 # 1. Update version.json
 # Change: "version": "1.1.0-preview.{height}"
-# To:     "version": "1.2.0-preview.{height}"
+# To:     "version": "1.2.0"
 
 git add version.json
 git commit -m "Bump to v1.2.0 for minor release"
@@ -478,7 +482,7 @@ git cherry-pick <commit-hash>
 
 # 3. Update version.json if needed
 # Change: "version": "1.1.0-preview.{height}"
-# To:     "version": "1.1.1-preview.{height}"
+# To:     "version": "1.1.1"
 
 git add version.json
 git commit -m "Bump to v1.1.1 for patch release"

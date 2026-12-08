@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-1. **Node.js 18+**: `node --version`
+1. **Node.js 22.13.0 or later**: `node --version`
 2. **pnpm**: `npm install -g pnpm`
 3. **Dependencies**: `pnpm install` (from repository root)
 4. **Build packages**: `pnpm build` (required before running tests)

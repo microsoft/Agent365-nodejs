@@ -16,7 +16,7 @@ node setVersion.js --dry-run
 # OR
 node setVersion.js --local
 # OR
-npm run version:check
+pnpm run version:check
 ```
 
 **What happens:**
@@ -39,7 +39,7 @@ npm run version:check
 ```bash
 node setVersion.js
 # OR
-npm run version
+pnpm run version
 ```
 
 **What happens:**
@@ -50,9 +50,12 @@ npm run version
 - ✅ Files are written to disk for packaging
 
 **Why?**
-- Needed for `npm pack` to create packages with correct versions
+- Needed for `pnpm run pack` to create packages with correct versions
 - Required for publishing to npm registry
 - Versions are in build artifacts, not source control
+
+Run it **before** building. The Runtime package's `prebuild` script writes the package version into
+`src/version.ts`, which is sent in the `User-Agent` header, so building first embeds the placeholder version.
 
 ## Usage Examples
 
@@ -60,13 +63,13 @@ npm run version
 
 ```bash
 # Build packages
-npm run build
+pnpm build
 
 # Check what version would be used (no file changes)
-npm run version:check
+pnpm run version:check
 
 # Run tests
-npm test
+pnpm test
 
 # Your git status is still clean!
 git status
@@ -77,32 +80,29 @@ git status
 ### Example 2: Create Local Package for Testing
 
 ```bash
-# Build packages
-npm run build
-
 # Set versions for packaging (will modify files)
-npm run version
+node setVersion.js
 
-# Create tarballs
+# Clean, build, and pack the six maintained packages
 pnpm run pack
 
 # Now you have versioned packages to test!
-# But remember to reset before committing:
-node resetVersion.js
+# But remember to discard the version changes before committing:
+git checkout -- package.json packages/*/package.json
 ```
 
 ### Example 3: CI Pipeline
 
 ```yaml
-# .github/workflows/ci.yml
-- name: Build
-  run: npm run build
-
+# .github/workflows/ci.yml (simplified)
 - name: Set Version
   run: node setVersion.js  # No --dry-run flag!
 
+- name: Build
+  run: pnpm build
+
 - name: Test
-  run: npm test
+  run: pnpm test
 
 - name: Package
   run: pnpm run pack
@@ -112,54 +112,42 @@ node resetVersion.js
 
 ### In Source Control (Git)
 
-**Root package.json:**
+**Root and package package.json:**
 ```json
 {
-  "version": "0.1.0-preview.0"
-}
-```
-
-**Package package.json:**
-```json
-{
-  "name": "@microsoft/agents-a365-runtime",
-  "version": "0.1.0-preview.0",
+  "name": "@microsoft/agents-a365-tooling",
+  "version": "0.0.0-placeholder",
   "dependencies": {
-    "@microsoft/agents-a365-notifications": "0.1.0-preview.0"
+    "@microsoft/agents-a365-runtime": "workspace:*"
   }
 }
 ```
 
-**version.json:**
+**version.json** (the base version for the current major release):
 ```json
 {
-  "version": "0.1.0-preview.{height}"
+  "version": "3.0.0-preview.{height}"
 }
 ```
 
-These are **static placeholders** that match the base version in `version.json`.
+The committed `0.0.0-placeholder` versions are **static placeholders**. `version.json` is the only
+place where the major, minor, and patch versions are set.
 
 ### During CI Build (After setVersion.js)
 
-**Root package.json:**
-```json
-{
-  "version": "0.1.0-preview.127"
-}
-```
-
 **Package package.json:**
 ```json
 {
-  "name": "@microsoft/agents-a365-runtime",
-  "version": "0.1.0-preview.127",
+  "name": "@microsoft/agents-a365-tooling",
+  "version": "3.0.0-preview.3",
   "dependencies": {
-    "@microsoft/agents-a365-notifications": "0.1.0-preview.127"
+    "@microsoft/agents-a365-runtime": "3.0.0-preview.3"
   }
 }
 ```
 
-These are **calculated versions** based on git commit height.
+These are **calculated versions** based on git commit height. Internal `@microsoft/agents-a365-*`
+dependencies are set to the same version.
 
 ## Command Reference
 
@@ -168,9 +156,9 @@ These are **calculated versions** based on git commit height.
 | `node setVersion.js` | Write | ✅ Yes | CI/CD builds |
 | `node setVersion.js --dry-run` | Dry-run | ❌ No | Local development |
 | `node setVersion.js --local` | Dry-run | ❌ No | Local builds |
-| `npm run version` | Write | ✅ Yes | CI/CD pipeline |
-| `npm run version:check` | Dry-run | ❌ No | Check version locally |
-| `npm run version:local` | Dry-run | ❌ No | Local builds |
+| `pnpm run version` | Write | ✅ Yes | CI/CD pipeline |
+| `pnpm run version:check` | Dry-run | ❌ No | Check version locally |
+| `pnpm run version:local` | Dry-run | ❌ No | Local builds |
 | `node setVersion.js --help` | Help | ❌ No | Show documentation |
 
 ## Flags
@@ -184,10 +172,10 @@ These are **calculated versions** based on git commit height.
 If you accidentally ran `setVersion.js` without `--dry-run` and need to clean up:
 
 ```bash
-# Reset all package.json files to base version
-node resetVersion.js
+# Discard the version changes in all package.json files
+git checkout -- package.json packages/*/package.json
 
-# Check that versions are back to placeholder
+# Check that versions are back to the placeholder
 git diff
 ```
 
@@ -198,8 +186,8 @@ git diff
 - ✅ **Always use `--dry-run` for local builds**
 - ✅ **Only run without flags in CI/CD**
 - ✅ **Keep placeholder versions in source control**
-- ✅ **Use `npm run version:check` to see calculated version**
-- ✅ **Add `node setVersion.js` to CI after build**
+- ✅ **Use `pnpm run version:check` to see calculated version**
+- ✅ **Run `node setVersion.js` in CI before building**
 
 ### ❌ Don'ts
 
@@ -216,10 +204,7 @@ git diff
 # You ran: node setVersion.js
 # Now git shows modified package.json files
 
-# Solution: Reset versions
-node resetVersion.js
-
-# Or: Discard changes
+# Solution: Discard the version changes
 git checkout -- package.json packages/*/package.json
 ```
 
@@ -230,23 +215,20 @@ git checkout -- package.json packages/*/package.json
 node setVersion.js --dry-run
 
 # Output shows calculated version without modifying files
-# 📦 Calculated version: 0.1.0-preview.127
+# 📦 Calculated version: 3.0.0-preview.3
 ```
 
 ### Problem: Need to create a local package with version
 
 ```bash
-# Build first
-npm run build
-
-# Set version (will modify files temporarily)
+# Set version first (will modify files temporarily)
 node setVersion.js
 
-# Create all maintained packages in a fresh inspected output directory
+# Clean, build, and pack all maintained packages in a fresh inspected output directory
 pnpm run pack
 
-# Reset versions before committing
-node resetVersion.js
+# Discard the version changes before committing
+git checkout -- package.json packages/*/package.json
 ```
 
 ## Integration with CI/CD
@@ -262,14 +244,14 @@ node resetVersion.js
 - name: Install dependencies
   run: pnpm install --frozen-lockfile
 
-- name: Build
-  run: npm run build
-
 - name: Set versions (CI mode)
   run: node setVersion.js  # No flags = write mode
 
+- name: Build
+  run: pnpm build
+
 - name: Test
-  run: npm test
+  run: pnpm test
 
 - name: Package
   run: pnpm run pack
@@ -280,9 +262,9 @@ node resetVersion.js
 ```yaml
 - script: |
     pnpm install --frozen-lockfile
-    npm run build
     node setVersion.js  # No flags for CI
-    npm test
+    pnpm build
+    pnpm test
     pnpm run pack
   displayName: 'Build and Package'
 ```
