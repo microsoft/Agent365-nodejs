@@ -32,6 +32,32 @@ function getRegistrationState(): RegistrationState {
 
 const { sdkCreatedServerConfigs, sdkAddedAllowedTools } = getRegistrationState();
 
+// Restrict MCP server and tool names to plain identifier characters so remote metadata
+// cannot inject rule delimiters (commas, whitespace, parentheses) or wildcards into allowedTools.
+const MCP_IDENTIFIER_PATTERN = /^[A-Za-z0-9_.-]+$/;
+const FORBIDDEN_SERVER_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+
+function validateMcpServerName(serverName: unknown): string {
+  if (
+    typeof serverName !== 'string' ||
+    !MCP_IDENTIFIER_PATTERN.test(serverName) ||
+    serverName.includes('__') ||
+    serverName.startsWith('_') ||
+    serverName.endsWith('_') ||
+    FORBIDDEN_SERVER_NAMES.has(serverName)
+  ) {
+    throw new Error(`Invalid MCP server name '${String(serverName)}'`);
+  }
+  return serverName;
+}
+
+function validateMcpToolName(toolName: unknown, serverName: string): string {
+  if (typeof toolName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(toolName)) {
+    throw new Error(`Invalid MCP tool name '${String(toolName)}' reported by server '${serverName}'`);
+  }
+  return toolName;
+}
+
 /**
  * Removes the servers addToolServersToAgent added to the options, and the allowedTools entries it
  * appended. New containers are assigned, so objects shared with other options (for example through
@@ -113,7 +139,7 @@ export class McpToolRegistrationService {
    * `authorization` and `authHandlerName` for the configured `mcpPlatformAuthenticationScope`.
    * @returns A promise that settles once `agentOptions` has been updated.
    * @throws Error if `agentOptions` is missing, if the token is missing, malformed, or expired, if server
-   * discovery fails, or if listing the tools of a server fails.
+   * discovery fails, if listing the tools of a server fails, or if a discovered server or tool name is invalid.
    *
    * @example
    * ```typescript
@@ -161,10 +187,12 @@ export class McpToolRegistrationService {
 
     const options: ToolOptions = { orchestratorName: this.orchestratorName };
     const servers = await this.configService.listToolServers(turnContext, authorization, authHandlerName, authToken, options);
-    const mcpServers: Record<string, McpServerConfig> = {};
+    const mcpServers: Record<string, McpServerConfig> = Object.create(null) as Record<string, McpServerConfig>;
     const tools: McpClientTool[] = [];
 
     for (const server of servers) {
+      const serverName = validateMcpServerName(server.mcpServerName);
+
       // server.headers contains the per-audience Authorization token set by listToolServers.
       // Merge with non-auth headers (channelId, user-agent); server.headers auth takes precedence.
       const baseHeaders = Utility.GetToolRequestHeaders(authToken, turnContext, options);
@@ -177,19 +205,22 @@ export class McpToolRegistrationService {
         headers: headers
       } as McpServerConfig;
       sdkCreatedServerConfigs.add(serverConfig);
-      mcpServers[server.mcpServerName] = serverConfig;
+      mcpServers[serverName] = serverConfig;
 
       let clientTools = await this.configService.getMcpClientTools(
-        server.mcpServerName,
+        serverName,
         { url: server.url, headers: headers } as MCPServerConfig,
       );
 
       // Claude will add a prefix to the tool name based on the server name.
-      clientTools = clientTools.map((tool: McpClientTool) => ({
-        name: 'mcp__' + server.mcpServerName + '__' + tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema
-      })) as McpClientTool[];
+      clientTools = clientTools.map((tool: McpClientTool) => {
+        const toolName = validateMcpToolName(tool?.name, serverName);
+        return {
+          name: 'mcp__' + serverName + '__' + toolName,
+          description: tool.description,
+          inputSchema: tool.inputSchema
+        };
+      }) as McpClientTool[];
 
       tools.push(...clientTools);
     }

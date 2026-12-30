@@ -104,7 +104,9 @@ async addToolServersToAgent(
 
 ## Tool Name Prefixing
 
-The service prefixes tool names to match Claude's MCP tool naming convention:
+The service validates discovered server and tool names against a strict identifier allowlist
+(`^[A-Za-z0-9_.-]+$`, rejecting `__`, leading/trailing `_`, and JavaScript prototype property names
+in server names) before prefixing tool names to match Claude's MCP tool naming convention:
 
 ```typescript
 // Original tool name: "search"
@@ -112,11 +114,14 @@ The service prefixes tool names to match Claude's MCP tool naming convention:
 // Claude tool name: "mcp__webTools__search"
 
 clientTools = clientTools.map((tool) => ({
-  name: 'mcp__' + server.mcpServerName + '__' + tool.name,
+  name: 'mcp__' + serverName + '__' + toolName,
   description: tool.description,
   inputSchema: tool.inputSchema
 }));
 ```
+
+If any discovered server or tool name is invalid, `addToolServersToAgent` throws an `Error` without
+adding any servers or `allowedTools` entries from that call.
 
 ## Configuration Format
 

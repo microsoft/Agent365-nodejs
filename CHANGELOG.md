@@ -5,6 +5,16 @@ All notable changes to the Agent365 TypeScript SDK will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed (`@microsoft/agents-a365-tooling-extensions-claude`)
+
+- **`addToolServersToAgent` validates MCP server and tool names** — Discovered server names and
+  remote tool names are now validated against a strict identifier allowlist (`[A-Za-z0-9_.-]`, also
+  rejecting `__`, leading/trailing `_`, and prototype property names in server names) before
+  building Claude `allowedTools` rules or updating `agentOptions`. Invalid names fail closed with an
+  error without mutating `agentOptions`.
+
 ## [3.0.0] - 2026-12-08
 
 ### Breaking Changes
