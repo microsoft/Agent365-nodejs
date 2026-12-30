@@ -40,6 +40,7 @@ app.onActivity('message', async (context) => {
 ```
 
 - `addToolServersToAgent` sets `options.mcpServers` and appends an `allowedTools` entry for each discovered tool. It assigns new values, so `baseOptions` isn't changed.
+- Discovered server and tool names are validated against a strict identifier allowlist (`[A-Za-z0-9_.-]{1,64}`, with `.` normalized to `_` to match Claude Code). A single invalid name fails the whole call: no new MCP servers or `allowedTools` entries are added, and earlier SDK registrations on reused options are still removed first. Catch errors from `addToolServersToAgent` if your host should handle turns when a server returns invalid metadata.
 - Pass an empty string as the last argument to obtain the MCP token through `app.authorization` and the auth handler (`'agentic'` here), or pass a token you already have.
 - Don't share one options object between turns that run at the same time, and don't build options for a turn by deep-copying (for example with `structuredClone`) options that `addToolServersToAgent` registered on.
 - There's no `closeToolServers` in this package: the Claude Agent SDK manages the MCP connections, and `addToolServersToAgent` ends the session it opens to list each server's tools.

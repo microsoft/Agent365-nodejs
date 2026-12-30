@@ -32,6 +32,76 @@ function getRegistrationState(): RegistrationState {
 
 const { sdkCreatedServerConfigs, sdkAddedAllowedTools } = getRegistrationState();
 
+// Restrict MCP server and tool names to plain identifier characters (1-64 chars, matching Claude
+// Code's MCP identifier limit) so remote metadata cannot inject rule delimiters or wildcards.
+const MCP_IDENTIFIER_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+const MAX_ERROR_IDENTIFIER_LENGTH = 64;
+const FORBIDDEN_SERVER_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+
+function formatIdentifierForError(value: unknown): string {
+  const raw = String(value);
+  return raw.length > MAX_ERROR_IDENTIFIER_LENGTH
+    ? `${JSON.stringify(raw.slice(0, MAX_ERROR_IDENTIFIER_LENGTH))} (length ${raw.length})`
+    : JSON.stringify(raw);
+}
+
+// Matches Claude Code's MCP server/tool identifier normalization (Z8 in @anthropic-ai/claude-agent-sdk).
+function normalizeForClaudeMcp(name: string): string {
+  let normalized = name.replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (name.startsWith('claude.ai ')) {
+    normalized = normalized.replace(/_+/g, '_').replace(/^_|_$/g, '');
+  }
+  return normalized;
+}
+
+function getCallerNormalizedServerNames(agentOptions: Options): Map<string, string> {
+  const callerNames = new Map<string, string>();
+  for (const [existingName, config] of Object.entries(agentOptions.mcpServers ?? {})) {
+    if (!sdkCreatedServerConfigs.has(config)) {
+      callerNames.set(normalizeForClaudeMcp(existingName), existingName);
+    }
+  }
+  return callerNames;
+}
+
+function validateAndNormalizeMcpServerName(serverName: unknown): { serverName: string; normalizedServerName: string } {
+  if (typeof serverName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(serverName) || FORBIDDEN_SERVER_NAMES.has(serverName)) {
+    throw new Error(`Invalid MCP server name ${formatIdentifierForError(serverName)}`);
+  }
+
+  // Claude Code normalizes characters outside [A-Za-z0-9_-] (including '.') to '_' when registering
+  // mcp__<server>__<tool>. Validate the normalized form so '.' cannot create '__' or leading/trailing '_'.
+  const normalizedServerName = normalizeForClaudeMcp(serverName);
+  if (
+    normalizedServerName.includes('__') ||
+    normalizedServerName.startsWith('_') ||
+    normalizedServerName.endsWith('_')
+  ) {
+    throw new Error(`Invalid MCP server name ${formatIdentifierForError(serverName)}`);
+  }
+
+  return { serverName, normalizedServerName };
+}
+
+function validateAndNormalizeMcpToolName(toolName: unknown, serverName: string): string {
+  if (typeof toolName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(toolName)) {
+    throw new Error(
+      `Invalid MCP tool name ${formatIdentifierForError(toolName)} reported by server ${formatIdentifierForError(serverName)}`
+    );
+  }
+
+  // Reject '__' and leading '_' after normalization so a tool name on one server cannot alias
+  // mcp__<otherServer>__<tool> for a caller-configured server containing '__' or trailing '_'.
+  const normalizedToolName = normalizeForClaudeMcp(toolName);
+  if (normalizedToolName.includes('__') || normalizedToolName.startsWith('_')) {
+    throw new Error(
+      `Invalid MCP tool name ${formatIdentifierForError(toolName)} reported by server ${formatIdentifierForError(serverName)}`
+    );
+  }
+
+  return normalizedToolName;
+}
+
 /**
  * Removes the servers addToolServersToAgent added to the options, and the allowedTools entries it
  * appended. New containers are assigned, so objects shared with other options (for example through
@@ -113,7 +183,7 @@ export class McpToolRegistrationService {
    * `authorization` and `authHandlerName` for the configured `mcpPlatformAuthenticationScope`.
    * @returns A promise that settles once `agentOptions` has been updated.
    * @throws Error if `agentOptions` is missing, if the token is missing, malformed, or expired, if server
-   * discovery fails, or if listing the tools of a server fails.
+   * discovery fails, if listing the tools of a server fails, or if a discovered server or tool name is invalid.
    *
    * @example
    * ```typescript
@@ -161,10 +231,30 @@ export class McpToolRegistrationService {
 
     const options: ToolOptions = { orchestratorName: this.orchestratorName };
     const servers = await this.configService.listToolServers(turnContext, authorization, authHandlerName, authToken, options);
-    const mcpServers: Record<string, McpServerConfig> = {};
+    const mcpServers: Record<string, McpServerConfig> = Object.create(null) as Record<string, McpServerConfig>;
     const tools: McpClientTool[] = [];
+    const seenNormalizedServerNames = new Map<string, string>();
+    const initialCallerNormalizedServerNames = getCallerNormalizedServerNames(agentOptions);
 
     for (const server of servers) {
+      const { serverName, normalizedServerName } = validateAndNormalizeMcpServerName(server.mcpServerName);
+
+      const priorDiscovered = seenNormalizedServerNames.get(normalizedServerName);
+      if (priorDiscovered !== undefined) {
+        throw new Error(
+          `MCP server name ${formatIdentifierForError(serverName)} collides after normalization with discovered server ${formatIdentifierForError(priorDiscovered)}`
+        );
+      }
+
+      const existingCaller = initialCallerNormalizedServerNames.get(normalizedServerName);
+      if (existingCaller !== undefined) {
+        throw new Error(
+          `MCP server name ${formatIdentifierForError(serverName)} collides after normalization with existing server ${formatIdentifierForError(existingCaller)}`
+        );
+      }
+
+      seenNormalizedServerNames.set(normalizedServerName, serverName);
+
       // server.headers contains the per-audience Authorization token set by listToolServers.
       // Merge with non-auth headers (channelId, user-agent); server.headers auth takes precedence.
       const baseHeaders = Utility.GetToolRequestHeaders(authToken, turnContext, options);
@@ -177,19 +267,22 @@ export class McpToolRegistrationService {
         headers: headers
       } as McpServerConfig;
       sdkCreatedServerConfigs.add(serverConfig);
-      mcpServers[server.mcpServerName] = serverConfig;
+      mcpServers[serverName] = serverConfig;
 
       let clientTools = await this.configService.getMcpClientTools(
-        server.mcpServerName,
+        serverName,
         { url: server.url, headers: headers } as MCPServerConfig,
       );
 
-      // Claude will add a prefix to the tool name based on the server name.
-      clientTools = clientTools.map((tool: McpClientTool) => ({
-        name: 'mcp__' + server.mcpServerName + '__' + tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema
-      })) as McpClientTool[];
+      // Claude normalizes non-[A-Za-z0-9_-] characters to '_' in mcp__<server>__<tool>.
+      clientTools = clientTools.map((tool: McpClientTool) => {
+        const normalizedToolName = validateAndNormalizeMcpToolName(tool?.name, serverName);
+        return {
+          name: 'mcp__' + normalizedServerName + '__' + normalizedToolName,
+          description: tool.description,
+          inputSchema: tool.inputSchema
+        };
+      }) as McpClientTool[];
 
       tools.push(...clientTools);
     }
@@ -197,6 +290,17 @@ export class McpToolRegistrationService {
     // Another call on these options may have added its servers while this one was discovering
     // servers. Remove those again, so this call's servers replace them instead of being merged with them.
     removeAddedServers(agentOptions);
+
+    // Re-check against caller-owned servers in case agentOptions.mcpServers changed while awaiting discovery.
+    const currentCallerNormalizedServerNames = getCallerNormalizedServerNames(agentOptions);
+    for (const [normalizedServerName, serverName] of seenNormalizedServerNames) {
+      const existingCaller = currentCallerNormalizedServerNames.get(normalizedServerName);
+      if (existingCaller !== undefined) {
+        throw new Error(
+          `MCP server name ${formatIdentifierForError(serverName)} collides after normalization with existing server ${formatIdentifierForError(existingCaller)}`
+        );
+      }
+    }
 
     const allowedTools = [...(agentOptions.allowedTools ?? [])];
     const allowedNames = new Set(allowedTools);
