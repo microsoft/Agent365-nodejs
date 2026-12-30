@@ -108,8 +108,8 @@ The service validates discovered server and tool names against a strict identifi
 (`^[A-Za-z0-9_.-]{1,64}$`), normalizing `.` to `_` so emitted `allowedTools` entries match the exact
 names Claude Code registers (`mcp__<server>__<tool>`). Normalized server names must not contain `__`,
 start/end with `_`, or collide with another discovered server or an existing caller-configured server
-in `agentOptions.mcpServers`, and JavaScript prototype property names (`__proto__`, `constructor`,
-`prototype`) are rejected:
+in `agentOptions.mcpServers`, normalized tool names must not contain `__` or start with `_`, and
+JavaScript prototype property names (`__proto__`, `constructor`, `prototype`) are rejected:
 
 ```typescript
 // Original tool name: "files.list"

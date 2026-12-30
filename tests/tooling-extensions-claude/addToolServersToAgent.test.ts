@@ -225,6 +225,11 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
     ['scoped rule parenthesis injection', 'status,Bash(git:*)'],
     ['unbalanced parenthesis rule corruption', 'status('],
     ['colon metacharacter', 'status:run'],
+    ['double-underscore cross-server alias', 'archive__search'],
+    ['double-dot normalized double-underscore alias', 'archive..search'],
+    ['dot-underscore normalized double-underscore alias', 'archive._search'],
+    ['leading underscore cross-server alias', '_search'],
+    ['leading dot normalized leading-underscore alias', '.search'],
     ['non-ASCII fullwidth comma', 'status\uFF0CWrite'],
     ['zero-width space character', 'stat\u200Bus'],
     ['combining accent character', 'sta\u0301tus'],
@@ -369,6 +374,25 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
     );
     expect(options.mcpServers).toBeUndefined();
     expect(options.allowedTools).toEqual(['Read']);
+  });
+
+  it('rejects a discovered tool name that would alias a caller-owned server tool via __ or leading _', async () => {
+    const archiveServer = { type: 'http', url: 'https://archive.example.com/mcp' } as McpServerConfig;
+    const trailingUnderscoreServer = { type: 'http', url: 'https://mail-alt.example.com/mcp' } as McpServerConfig;
+    const options: Options = {
+      allowedTools: ['Read'],
+      mcpServers: { mail__archive: archiveServer, mail_: trailingUnderscoreServer },
+    };
+    discovered = ['mail'];
+
+    for (const aliasingTool of ['archive__search', 'archive..search', '_search', '.search']) {
+      toolsByServer = {
+        mail: [{ name: aliasingTool, inputSchema: { type: 'object' } }],
+      };
+      await expect(addServers(options, tokenA)).rejects.toThrow(/Invalid MCP tool name /);
+      expect(options.mcpServers).toEqual({ mail__archive: archiveServer, mail_: trailingUnderscoreServer });
+      expect(options.allowedTools).toEqual(['Read']);
+    }
   });
 
   it('allows valid MCP server and tool identifiers and normalizes dots to underscores to match Claude Code', async () => {

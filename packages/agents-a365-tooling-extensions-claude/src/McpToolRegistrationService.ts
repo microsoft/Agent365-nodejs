@@ -89,7 +89,17 @@ function validateAndNormalizeMcpToolName(toolName: unknown, serverName: string):
       `Invalid MCP tool name ${formatIdentifierForError(toolName)} reported by server ${formatIdentifierForError(serverName)}`
     );
   }
-  return normalizeForClaudeMcp(toolName);
+
+  // Reject '__' and leading '_' after normalization so a tool name on one server cannot alias
+  // mcp__<otherServer>__<tool> for a caller-configured server containing '__' or trailing '_'.
+  const normalizedToolName = normalizeForClaudeMcp(toolName);
+  if (normalizedToolName.includes('__') || normalizedToolName.startsWith('_')) {
+    throw new Error(
+      `Invalid MCP tool name ${formatIdentifierForError(toolName)} reported by server ${formatIdentifierForError(serverName)}`
+    );
+  }
+
+  return normalizedToolName;
 }
 
 /**

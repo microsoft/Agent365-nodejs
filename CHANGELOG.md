@@ -11,11 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`addToolServersToAgent` validates MCP server and tool names** — Discovered server names and
   remote tool names are now validated against a strict identifier allowlist (`[A-Za-z0-9_.-]{1,64}`,
-  normalizing `.` to `_` to match Claude Code's registered MCP tool names and rejecting `__`,
-  leading/trailing `_`, and prototype property names in normalized server names) before building
-  Claude `allowedTools` rules or updating `agentOptions`. Invalid names fail closed with an error;
-  the call adds no servers or `allowedTools` entries, and registrations from an earlier call on the
-  same options are still removed first.
+  normalizing `.` to `_` to match Claude Code's registered MCP tool names, rejecting `__` and
+  leading `_` in normalized tool names, and rejecting `__`, leading/trailing `_`, prototype property
+  names, and normalized-name collisions in server names) before building Claude `allowedTools` rules
+  or updating `agentOptions`. Invalid names fail closed with an error; the call adds no servers or
+  `allowedTools` entries, and registrations from an earlier call on the same options are still
+  removed first.
 
 ## [3.0.0] - 2026-12-08
 
