@@ -32,30 +32,45 @@ function getRegistrationState(): RegistrationState {
 
 const { sdkCreatedServerConfigs, sdkAddedAllowedTools } = getRegistrationState();
 
-// Restrict MCP server and tool names to plain identifier characters so remote metadata
-// cannot inject rule delimiters (commas, whitespace, parentheses) or wildcards into allowedTools.
-const MCP_IDENTIFIER_PATTERN = /^[A-Za-z0-9_.-]+$/;
+// Restrict MCP server and tool names to plain identifier characters (1-64 chars, matching Claude
+// Code's MCP identifier limit) so remote metadata cannot inject rule delimiters or wildcards.
+const MCP_IDENTIFIER_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+const MAX_ERROR_IDENTIFIER_LENGTH = 64;
 const FORBIDDEN_SERVER_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 
-function validateMcpServerName(serverName: unknown): string {
-  if (
-    typeof serverName !== 'string' ||
-    !MCP_IDENTIFIER_PATTERN.test(serverName) ||
-    serverName.includes('__') ||
-    serverName.startsWith('_') ||
-    serverName.endsWith('_') ||
-    FORBIDDEN_SERVER_NAMES.has(serverName)
-  ) {
-    throw new Error(`Invalid MCP server name '${String(serverName)}'`);
-  }
-  return serverName;
+function formatIdentifierForError(value: unknown): string {
+  const raw = String(value);
+  return raw.length > MAX_ERROR_IDENTIFIER_LENGTH
+    ? `${JSON.stringify(raw.slice(0, MAX_ERROR_IDENTIFIER_LENGTH))} (length ${raw.length})`
+    : JSON.stringify(raw);
 }
 
-function validateMcpToolName(toolName: unknown, serverName: string): string {
-  if (typeof toolName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(toolName)) {
-    throw new Error(`Invalid MCP tool name '${String(toolName)}' reported by server '${serverName}'`);
+function validateAndNormalizeMcpServerName(serverName: unknown): { serverName: string; normalizedServerName: string } {
+  if (typeof serverName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(serverName) || FORBIDDEN_SERVER_NAMES.has(serverName)) {
+    throw new Error(`Invalid MCP server name ${formatIdentifierForError(serverName)}`);
   }
-  return toolName;
+
+  // Claude Code normalizes characters outside [A-Za-z0-9_-] (including '.') to '_' when registering
+  // mcp__<server>__<tool>. Validate the normalized form so '.' cannot create '__' or leading/trailing '_'.
+  const normalizedServerName = serverName.replace(/\./g, '_');
+  if (
+    normalizedServerName.includes('__') ||
+    normalizedServerName.startsWith('_') ||
+    normalizedServerName.endsWith('_')
+  ) {
+    throw new Error(`Invalid MCP server name ${formatIdentifierForError(serverName)}`);
+  }
+
+  return { serverName, normalizedServerName };
+}
+
+function validateAndNormalizeMcpToolName(toolName: unknown, serverName: string): string {
+  if (typeof toolName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(toolName)) {
+    throw new Error(
+      `Invalid MCP tool name ${formatIdentifierForError(toolName)} reported by server ${formatIdentifierForError(serverName)}`
+    );
+  }
+  return toolName.replace(/\./g, '_');
 }
 
 /**
@@ -191,7 +206,7 @@ export class McpToolRegistrationService {
     const tools: McpClientTool[] = [];
 
     for (const server of servers) {
-      const serverName = validateMcpServerName(server.mcpServerName);
+      const { serverName, normalizedServerName } = validateAndNormalizeMcpServerName(server.mcpServerName);
 
       // server.headers contains the per-audience Authorization token set by listToolServers.
       // Merge with non-auth headers (channelId, user-agent); server.headers auth takes precedence.
@@ -212,11 +227,11 @@ export class McpToolRegistrationService {
         { url: server.url, headers: headers } as MCPServerConfig,
       );
 
-      // Claude will add a prefix to the tool name based on the server name.
+      // Claude normalizes non-[A-Za-z0-9_-] characters to '_' in mcp__<server>__<tool>.
       clientTools = clientTools.map((tool: McpClientTool) => {
-        const toolName = validateMcpToolName(tool?.name, serverName);
+        const normalizedToolName = validateAndNormalizeMcpToolName(tool?.name, serverName);
         return {
-          name: 'mcp__' + serverName + '__' + toolName,
+          name: 'mcp__' + normalizedServerName + '__' + normalizedToolName,
           description: tool.description,
           inputSchema: tool.inputSchema
         };

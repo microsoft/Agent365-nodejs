@@ -105,23 +105,28 @@ async addToolServersToAgent(
 ## Tool Name Prefixing
 
 The service validates discovered server and tool names against a strict identifier allowlist
-(`^[A-Za-z0-9_.-]+$`, rejecting `__`, leading/trailing `_`, and JavaScript prototype property names
-in server names) before prefixing tool names to match Claude's MCP tool naming convention:
+(`^[A-Za-z0-9_.-]{1,64}$`), normalizing `.` to `_` so emitted `allowedTools` entries match the exact
+names Claude Code registers (`mcp__<server>__<tool>`). Normalized server names must not contain `__`
+or start/end with `_`, and JavaScript prototype property names (`__proto__`, `constructor`,
+`prototype`) are rejected:
 
 ```typescript
-// Original tool name: "search"
+// Original tool name: "files.list"
 // Server name: "webTools"
-// Claude tool name: "mcp__webTools__search"
+// Claude tool name: "mcp__webTools__files_list"
 
 clientTools = clientTools.map((tool) => ({
-  name: 'mcp__' + serverName + '__' + toolName,
+  name: 'mcp__' + normalizedServerName + '__' + normalizedToolName,
   description: tool.description,
   inputSchema: tool.inputSchema
 }));
 ```
 
-If any discovered server or tool name is invalid, `addToolServersToAgent` throws an `Error` without
-adding any servers or `allowedTools` entries from that call.
+If any discovered server or tool name is invalid, `addToolServersToAgent` fails closed by throwing an
+`Error` for the entire call: no servers or `allowedTools` entries from that call are added, and
+registrations from an earlier call on the same options are still removed first. Host applications
+should catch errors from `addToolServersToAgent` if they want to handle turns where an MCP server
+returns malformed metadata.
 
 ## Configuration Format
 

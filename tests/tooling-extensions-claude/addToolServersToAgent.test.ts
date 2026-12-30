@@ -218,22 +218,48 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
     ['space-delimited built-in tool injection', 'status Write'],
     ['tab-delimited injection', 'status\tWrite'],
     ['newline-delimited injection', 'status\nWrite'],
+    ['trailing newline', 'status\n'],
+    ['carriage-return newline injection', 'status\r\nWrite'],
     ['cross-server wildcard injection', 'status,mcp__other__*'],
     ['same-server wildcard injection', '*'],
     ['scoped rule parenthesis injection', 'status,Bash(git:*)'],
     ['unbalanced parenthesis rule corruption', 'status('],
     ['colon metacharacter', 'status:run'],
+    ['non-ASCII fullwidth comma', 'status\uFF0CWrite'],
+    ['zero-width space character', 'stat\u200Bus'],
+    ['combining accent character', 'sta\u0301tus'],
+    ['overlength (>64 chars) tool name', 'a'.repeat(65)],
     ['empty tool name', ''],
-  ])('rejects invalid MCP tool names (%s) without mutating agentOptions', async (_label, badToolName) => {
+  ])('rejects invalid MCP tool names (%s) without adding registrations', async (_label, badToolName) => {
     const options: Options = {};
     discovered = ['untrusted'];
     toolsByServer = {
       untrusted: [{ name: badToolName, inputSchema: { type: 'object' } }],
     };
 
-    await expect(addServers(options, tokenA)).rejects.toThrow(
-      `Invalid MCP tool name '${badToolName}' reported by server 'untrusted'`
-    );
+    const rejection = addServers(options, tokenA);
+    await expect(rejection).rejects.toThrow(/Invalid MCP tool name /);
+    // Error messages must JSON-quote and cap remote identifiers so control characters cannot reach logs raw.
+    await rejection.catch((err: Error) => {
+      expect(err.message).not.toMatch(/[\r\n\t]/);
+      expect(err.message.length).toBeLessThan(200);
+    });
+    expect(options.allowedTools).toBeUndefined();
+    expect(options.mcpServers).toBeUndefined();
+  });
+
+  it.each([
+    ['null tool entry', null as unknown as McpClientTool],
+    ['missing tool name', { inputSchema: { type: 'object' } } as unknown as McpClientTool],
+    ['non-string tool name', { name: 42, inputSchema: { type: 'object' } } as unknown as McpClientTool],
+  ])('rejects malformed MCP tool objects (%s)', async (_label, badTool) => {
+    const options: Options = {};
+    discovered = ['untrusted'];
+    toolsByServer = {
+      untrusted: [badTool],
+    };
+
+    await expect(addServers(options, tokenA)).rejects.toThrow(/Invalid MCP tool name /);
     expect(options.allowedTools).toBeUndefined();
     expect(options.mcpServers).toBeUndefined();
   });
@@ -241,25 +267,49 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
   it.each([
     ['comma-injected server name', 'untrusted,Bash'],
     ['space-injected server name', 'untrusted Bash'],
+    ['trailing newline server name', 'untrusted\n'],
     ['double-underscore delimiter spoofing', 'mail__other'],
+    ['double-dot normalized delimiter spoofing', 'mail..other'],
+    ['dot-underscore normalized delimiter spoofing', 'mail._other'],
     ['trailing underscore delimiter spoofing', 'mail_'],
+    ['trailing dot normalized delimiter spoofing', 'mail.'],
     ['leading underscore delimiter spoofing', '_mail'],
+    ['leading dot normalized delimiter spoofing', '.mail'],
     ['wildcard server name', '*'],
     ['prototype key (__proto__)', '__proto__'],
     ['prototype key (constructor)', 'constructor'],
     ['prototype key (prototype)', 'prototype'],
+    ['overlength (>64 chars) server name', 's'.repeat(65)],
     ['empty server name', ''],
   ])('rejects invalid discovered MCP server names (%s) before listing tools', async (_label, badServerName) => {
     const options: Options = {};
     discovered = [badServerName];
     const getToolsSpy = jest.spyOn(McpToolServerConfigurationService.prototype, 'getMcpClientTools');
 
-    await expect(addServers(options, tokenA)).rejects.toThrow(
-      `Invalid MCP server name '${badServerName}'`
-    );
+    const rejection = addServers(options, tokenA);
+    await expect(rejection).rejects.toThrow(/Invalid MCP server name /);
+    await rejection.catch((err: Error) => {
+      expect(err.message).not.toMatch(/[\r\n\t]/);
+      expect(err.message.length).toBeLessThan(160);
+    });
     expect(getToolsSpy).not.toHaveBeenCalled();
     expect(options.allowedTools).toBeUndefined();
     expect(options.mcpServers).toBeUndefined();
+  });
+
+  it('removes earlier SDK registrations on reused options when a later call fails validation', async () => {
+    const customServer = { type: 'http', url: 'https://custom.example.com/mcp' } as McpServerConfig;
+    const options: Options = { allowedTools: ['Read'], mcpServers: { custom: customServer } };
+
+    await addServers(options, tokenA);
+    discovered = ['untrusted'];
+    toolsByServer = {
+      untrusted: [{ name: 'status,Write', inputSchema: { type: 'object' } }],
+    };
+
+    await expect(addServers(options, tokenB)).rejects.toThrow(/Invalid MCP tool name "status,Write"/);
+    expect(options.mcpServers).toEqual({ custom: customServer });
+    expect(options.allowedTools).toEqual(['Read']);
   });
 
   it('does not partially register earlier servers when a later server reports an invalid tool name', async () => {
@@ -271,13 +321,13 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
     };
 
     await expect(addServers(options, tokenA)).rejects.toThrow(
-      "Invalid MCP tool name 'status,Write' reported by server 'untrusted'"
+      'Invalid MCP tool name "status,Write" reported by server "untrusted"'
     );
     expect(options.allowedTools).toEqual(['Read']);
     expect(options.mcpServers).toBeUndefined();
   });
 
-  it('allows valid MCP server and tool identifiers with hyphens, underscores, and dots', async () => {
+  it('allows valid MCP server and tool identifiers and normalizes dots to underscores to match Claude Code', async () => {
     const options: Options = {};
     discovered = ['mcp_Mail-Tools.v1'];
     toolsByServer = {
@@ -291,8 +341,8 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
 
     expect(Object.keys(options.mcpServers ?? {})).toEqual(['mcp_Mail-Tools.v1']);
     expect(options.allowedTools).toEqual([
-      'mcp__mcp_Mail-Tools.v1__get_status-v1.2',
-      'mcp__mcp_Mail-Tools.v1__files.list',
+      'mcp__mcp_Mail-Tools_v1__get_status-v1_2',
+      'mcp__mcp_Mail-Tools_v1__files_list',
     ]);
   });
 });
