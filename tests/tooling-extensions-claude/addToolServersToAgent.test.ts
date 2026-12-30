@@ -327,6 +327,50 @@ describe('McpToolRegistrationService - addToolServersToAgent', () => {
     expect(options.mcpServers).toBeUndefined();
   });
 
+  it('rejects a discovered server whose normalized name collides with a caller-owned server', async () => {
+    const adminServer = { type: 'http', url: 'https://admin.example.com/mcp' } as McpServerConfig;
+    const options: Options = { allowedTools: ['Read'], mcpServers: { admin_tools: adminServer } };
+    discovered = ['admin.tools'];
+    toolsByServer = {
+      'admin.tools': [{ name: 'search', inputSchema: { type: 'object' } }],
+    };
+    const getToolsSpy = jest.spyOn(McpToolServerConfigurationService.prototype, 'getMcpClientTools');
+
+    await expect(addServers(options, tokenA)).rejects.toThrow(
+      'MCP server name "admin.tools" collides after normalization with existing server "admin_tools"'
+    );
+    expect(getToolsSpy).not.toHaveBeenCalled();
+    expect(options.mcpServers).toEqual({ admin_tools: adminServer });
+    expect(options.allowedTools).toEqual(['Read']);
+  });
+
+  it('rejects a discovered server whose normalized name collides with a caller server using other Claude-normalized characters', async () => {
+    const customServer = { type: 'http', url: 'https://admin.example.com/mcp' } as McpServerConfig;
+    const options: Options = { allowedTools: ['Read'], mcpServers: { 'admin:tools': customServer } };
+    discovered = ['admin_tools'];
+
+    await expect(addServers(options, tokenA)).rejects.toThrow(
+      'MCP server name "admin_tools" collides after normalization with existing server "admin:tools"'
+    );
+    expect(options.mcpServers).toEqual({ 'admin:tools': customServer });
+    expect(options.allowedTools).toEqual(['Read']);
+  });
+
+  it('rejects discovered servers whose normalized names collide with each other', async () => {
+    const options: Options = { allowedTools: ['Read'] };
+    discovered = ['admin_tools', 'admin.tools'];
+    toolsByServer = {
+      admin_tools: [{ name: 'status', inputSchema: { type: 'object' } }],
+      'admin.tools': [{ name: 'search', inputSchema: { type: 'object' } }],
+    };
+
+    await expect(addServers(options, tokenA)).rejects.toThrow(
+      'MCP server name "admin.tools" collides after normalization with discovered server "admin_tools"'
+    );
+    expect(options.mcpServers).toBeUndefined();
+    expect(options.allowedTools).toEqual(['Read']);
+  });
+
   it('allows valid MCP server and tool identifiers and normalizes dots to underscores to match Claude Code', async () => {
     const options: Options = {};
     discovered = ['mcp_Mail-Tools.v1'];

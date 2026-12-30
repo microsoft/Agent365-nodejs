@@ -106,8 +106,9 @@ async addToolServersToAgent(
 
 The service validates discovered server and tool names against a strict identifier allowlist
 (`^[A-Za-z0-9_.-]{1,64}$`), normalizing `.` to `_` so emitted `allowedTools` entries match the exact
-names Claude Code registers (`mcp__<server>__<tool>`). Normalized server names must not contain `__`
-or start/end with `_`, and JavaScript prototype property names (`__proto__`, `constructor`,
+names Claude Code registers (`mcp__<server>__<tool>`). Normalized server names must not contain `__`,
+start/end with `_`, or collide with another discovered server or an existing caller-configured server
+in `agentOptions.mcpServers`, and JavaScript prototype property names (`__proto__`, `constructor`,
 `prototype`) are rejected:
 
 ```typescript

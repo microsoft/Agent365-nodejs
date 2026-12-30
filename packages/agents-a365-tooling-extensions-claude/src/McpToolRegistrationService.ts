@@ -45,6 +45,25 @@ function formatIdentifierForError(value: unknown): string {
     : JSON.stringify(raw);
 }
 
+// Matches Claude Code's MCP server/tool identifier normalization (Z8 in @anthropic-ai/claude-agent-sdk).
+function normalizeForClaudeMcp(name: string): string {
+  let normalized = name.replace(/[^a-zA-Z0-9_-]/g, '_');
+  if (name.startsWith('claude.ai ')) {
+    normalized = normalized.replace(/_+/g, '_').replace(/^_|_$/g, '');
+  }
+  return normalized;
+}
+
+function getCallerNormalizedServerNames(agentOptions: Options): Map<string, string> {
+  const callerNames = new Map<string, string>();
+  for (const [existingName, config] of Object.entries(agentOptions.mcpServers ?? {})) {
+    if (!sdkCreatedServerConfigs.has(config)) {
+      callerNames.set(normalizeForClaudeMcp(existingName), existingName);
+    }
+  }
+  return callerNames;
+}
+
 function validateAndNormalizeMcpServerName(serverName: unknown): { serverName: string; normalizedServerName: string } {
   if (typeof serverName !== 'string' || !MCP_IDENTIFIER_PATTERN.test(serverName) || FORBIDDEN_SERVER_NAMES.has(serverName)) {
     throw new Error(`Invalid MCP server name ${formatIdentifierForError(serverName)}`);
@@ -52,7 +71,7 @@ function validateAndNormalizeMcpServerName(serverName: unknown): { serverName: s
 
   // Claude Code normalizes characters outside [A-Za-z0-9_-] (including '.') to '_' when registering
   // mcp__<server>__<tool>. Validate the normalized form so '.' cannot create '__' or leading/trailing '_'.
-  const normalizedServerName = serverName.replace(/\./g, '_');
+  const normalizedServerName = normalizeForClaudeMcp(serverName);
   if (
     normalizedServerName.includes('__') ||
     normalizedServerName.startsWith('_') ||
@@ -70,7 +89,7 @@ function validateAndNormalizeMcpToolName(toolName: unknown, serverName: string):
       `Invalid MCP tool name ${formatIdentifierForError(toolName)} reported by server ${formatIdentifierForError(serverName)}`
     );
   }
-  return toolName.replace(/\./g, '_');
+  return normalizeForClaudeMcp(toolName);
 }
 
 /**
@@ -204,9 +223,27 @@ export class McpToolRegistrationService {
     const servers = await this.configService.listToolServers(turnContext, authorization, authHandlerName, authToken, options);
     const mcpServers: Record<string, McpServerConfig> = Object.create(null) as Record<string, McpServerConfig>;
     const tools: McpClientTool[] = [];
+    const seenNormalizedServerNames = new Map<string, string>();
+    const initialCallerNormalizedServerNames = getCallerNormalizedServerNames(agentOptions);
 
     for (const server of servers) {
       const { serverName, normalizedServerName } = validateAndNormalizeMcpServerName(server.mcpServerName);
+
+      const priorDiscovered = seenNormalizedServerNames.get(normalizedServerName);
+      if (priorDiscovered !== undefined) {
+        throw new Error(
+          `MCP server name ${formatIdentifierForError(serverName)} collides after normalization with discovered server ${formatIdentifierForError(priorDiscovered)}`
+        );
+      }
+
+      const existingCaller = initialCallerNormalizedServerNames.get(normalizedServerName);
+      if (existingCaller !== undefined) {
+        throw new Error(
+          `MCP server name ${formatIdentifierForError(serverName)} collides after normalization with existing server ${formatIdentifierForError(existingCaller)}`
+        );
+      }
+
+      seenNormalizedServerNames.set(normalizedServerName, serverName);
 
       // server.headers contains the per-audience Authorization token set by listToolServers.
       // Merge with non-auth headers (channelId, user-agent); server.headers auth takes precedence.
@@ -243,6 +280,17 @@ export class McpToolRegistrationService {
     // Another call on these options may have added its servers while this one was discovering
     // servers. Remove those again, so this call's servers replace them instead of being merged with them.
     removeAddedServers(agentOptions);
+
+    // Re-check against caller-owned servers in case agentOptions.mcpServers changed while awaiting discovery.
+    const currentCallerNormalizedServerNames = getCallerNormalizedServerNames(agentOptions);
+    for (const [normalizedServerName, serverName] of seenNormalizedServerNames) {
+      const existingCaller = currentCallerNormalizedServerNames.get(normalizedServerName);
+      if (existingCaller !== undefined) {
+        throw new Error(
+          `MCP server name ${formatIdentifierForError(serverName)} collides after normalization with existing server ${formatIdentifierForError(existingCaller)}`
+        );
+      }
+    }
 
     const allowedTools = [...(agentOptions.allowedTools ?? [])];
     const allowedNames = new Set(allowedTools);
